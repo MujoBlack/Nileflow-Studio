@@ -11,13 +11,14 @@ import {
   BOOKING_SESSIONS,
   createBooking,
   emptyDraft,
+  sendBookingRequest,
   findSession,
   priceBreakdown,
 } from "@/lib/booking";
 import type { BookingDraft, StoredBooking } from "@/lib/booking";
 import Icon from "@/components/base/Icon";
 
-const STEPS = ["Session", "Date & time", "Extras", "Details", "Deposit"];
+const STEPS = ["Session", "Date & time", "Extras", "Details", "Send request"];
 
 interface BookingPanelProps {
   open: boolean;
@@ -44,6 +45,7 @@ export default function BookingPanel({ open, initialSessionId, onClose }: Bookin
   const [step, setStep] = useState(1);
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [processing, setProcessing] = useState(false);
+  const [sendError, setSendError] = useState("");
   const [done, setDone] = useState<StoredBooking | null>(null);
   const [summaryOpen, setSummaryOpen] = useState(false);
 
@@ -153,13 +155,20 @@ export default function BookingPanel({ open, initialSessionId, onClose }: Bookin
     setStep((s) => Math.max(s - 1, 1));
   };
 
-  const pay = (method: string) => {
+  const pay = async (method: string) => {
     setProcessing(true);
-    window.setTimeout(() => {
-      const booking = createBooking(draft, method);
-      setProcessing(false);
+    setSendError("");
+    const booking = createBooking(draft, method);
+    try {
+      await sendBookingRequest(booking);
       setDone(booking);
-    }, 1700);
+    } catch {
+      setSendError(
+        "We couldn't send your request just now. Please try again, or email or WhatsApp us and we'll book you in.",
+      );
+    } finally {
+      setProcessing(false);
+    }
   };
 
   const restart = () => {
@@ -186,7 +195,7 @@ export default function BookingPanel({ open, initialSessionId, onClose }: Bookin
         draft={draft}
         processing={processing}
         total={price.total}
-        deposit={price.deposit}
+        error={sendError}
         onPay={pay}
       />
     );
@@ -208,10 +217,10 @@ export default function BookingPanel({ open, initialSessionId, onClose }: Bookin
             <div className="flex items-start justify-between gap-4">
               <div className="min-w-0">
                 <p className="text-[11px] uppercase tracking-[0.2em] text-primary-500">
-                  {done ? "Confirmed" : `Step ${step} of 5`}
+                  {done ? "Request sent" : `Step ${step} of 5`}
                 </p>
                 <h2 className="headline mt-1 truncate text-[clamp(1.1rem,2.4vw,1.5rem)] text-foreground-950">
-                  {done ? "Booked" : STEPS[step - 1]}
+                  {done ? "Request received" : STEPS[step - 1]}
                 </h2>
               </div>
               <button

@@ -1,4 +1,3 @@
-import { Link } from "react-router-dom";
 import { formatCHF, formatRange, fromISODate } from "@/lib/booking";
 import type { StoredBooking } from "@/lib/booking";
 import { prettyDate } from "@/components/booking/BookingSummary";
@@ -37,9 +36,7 @@ export default function BookingSuccess({ booking, onDone, onRestart }: BookingSu
   const { start, startStamp, endStamp } = stamps(booking);
   const summary = `${booking.sessionName} at ${siteInfo.name}`;
   const location = `${siteInfo.addressLine1}, ${siteInfo.addressLine2}`;
-  const details = `Booking ${booking.ref}. Total ${formatCHF(booking.total)}, deposit paid ${formatCHF(
-    booking.deposit,
-  )}.`;
+  const details = `Booking ${booking.ref}. Total ${formatCHF(booking.total)}, paid at the studio in cash or by TWINT.`;
 
   const googleUrl =
     "https://calendar.google.com/calendar/render?action=TEMPLATE" +
@@ -91,18 +88,19 @@ export default function BookingSuccess({ booking, onDone, onRestart }: BookingSu
           <Icon name="ri-check-line" className="text-3xl" />
         </span>
         <h2 className="headline mt-6 text-[clamp(2rem,5vw,3.4rem)] text-foreground-950">
-          You&apos;re <em>booked.</em>
+          Request <em>sent.</em>
         </h2>
         <p className="mt-3 max-w-[440px] text-sm leading-relaxed text-foreground-700">
-          The room is yours. We&apos;ve sent a confirmation to{" "}
-          <span className="text-foreground-950">{booking.customer.email}</span>.
+          We&apos;ve got your request and will confirm by email to{" "}
+          <span className="text-foreground-950">{booking.customer.email}</span>, usually within a
+          day. You pay at the studio in cash or by TWINT.
         </p>
       </div>
 
       <div className="mt-8 overflow-hidden rounded-card border border-white/[0.08] bg-background-100">
         <div className="flex flex-col items-center gap-1 border-b border-white/[0.08] px-5 py-4 text-center">
           <span className="text-[10px] uppercase tracking-[0.2em] text-foreground-600">
-            Booking reference
+            Request reference
           </span>
           <span className="font-display text-2xl font-bold tracking-[0.08em] text-primary-500">
             {booking.ref}
@@ -126,13 +124,11 @@ export default function BookingSuccess({ booking, onDone, onRestart }: BookingSu
           </div>
           <div className="flex flex-col gap-1 px-5 py-3.5 sm:flex-row sm:justify-between sm:gap-6">
             <dt className="text-[11px] uppercase tracking-[0.14em] text-foreground-600">
-              Deposit paid
+              Total
             </dt>
             <dd className="text-sm text-foreground-950">
-              {formatCHF(booking.deposit)}{" "}
-              <span className="text-foreground-600">
-                · {formatCHF(booking.total - booking.deposit)} at the studio
-              </span>
+              {formatCHF(booking.total)}{" "}
+              <span className="text-foreground-600">· cash or TWINT at the studio</span>
             </dd>
           </div>
         </dl>
@@ -183,17 +179,11 @@ export default function BookingSuccess({ booking, onDone, onRestart }: BookingSu
 
       <p className="mt-5 flex items-start gap-2.5 rounded-card border border-primary-500/20 bg-primary-500/[0.06] p-4 text-[12.5px] leading-relaxed text-foreground-700">
         <Icon name="ri-mail-check-line" className="mt-0.5 text-base text-primary-500" />
-        We&apos;ve emailed your confirmation. Use the link in it to move or cancel your booking.
+        Need to change something? Reply to our confirmation email or message us on WhatsApp with
+        your reference.
       </p>
 
       <div className="mt-7 flex flex-col items-center gap-3 sm:flex-row sm:justify-center">
-        <Link
-          to={`/booking/${booking.ref}?key=${booking.key}`}
-          className="inline-flex cursor-pointer items-center justify-center gap-2 whitespace-nowrap rounded-pill bg-primary-500 px-6 py-3 font-display text-[12px] uppercase tracking-[0.12em] text-background-50 transition-colors duration-200 hover:bg-primary-400"
-        >
-          Manage this booking
-          <Icon name="ri-arrow-right-up-line" className="text-sm" />
-        </Link>
         <button
           type="button"
           onClick={onDone}

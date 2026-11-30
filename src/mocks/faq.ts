@@ -21,13 +21,13 @@ export const faq: FaqItem[] = [
     id: "payment",
     question: "How does payment work?",
     answer:
-      "You pay a 30% deposit when you book. The rest is due at the end of the session by card or TWINT.",
+      "Nothing is paid online. You pay at the studio at the end of your session, in cash or by TWINT.",
   },
   {
     id: "reschedule",
     question: "Can I move or cancel my booking?",
     answer:
-      "Yes. It's free up to 48 hours before your start time. Inside 48 hours the deposit is kept.",
+      "Yes. It's free up to 48 hours before your start time. Just reply to your confirmation email or message us on WhatsApp.",
   },
   {
     id: "find-us",

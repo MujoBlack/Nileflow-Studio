@@ -485,3 +485,57 @@ export function createAdminReservation(input: AdminReservationInput): StoredBook
   writeAll([...existing, booking]);
   return booking;
 }
+
+/* ------------------------------------------------------------------ *
+ * Sending a booking request to the studio
+ * Until the real backend (Supabase + Stripe + Resend) exists, requests go
+ * through the same Readdy form endpoint as the quote form, which emails
+ * the studio inbox.
+ * ------------------------------------------------------------------ */
+
+const BOOKING_SUBMIT_ADDR = "https://readdy.ai/api/form/dbdmdtr0h265e6qa8s4g";
+
+export async function sendBookingRequest(booking: StoredBooking): Promise<void> {
+  const extras = booking.extras
+    .map((id) => findExtra(id)?.name ?? id)
+    .join(", ");
+
+  const fields: Record<string, string> = {
+    form_type: "BOOKING REQUEST",
+    booking_ref: booking.ref,
+    session: booking.sessionName,
+    date: booking.date,
+    time: formatRange(booking.startHour, booking.hours),
+    hours: String(booking.hours),
+    extras: extras || "None",
+    total: formatCHF(booking.total),
+    payment: "At the studio, cash or TWINT",
+    name: booking.customer.name,
+    email: booking.customer.email,
+    phone: booking.customer.phone,
+    project: booking.customer.project,
+    first_time: booking.customer.firstTime,
+    notes: booking.customer.notes,
+  };
+
+  const body = new URLSearchParams();
+  Object.entries(fields).forEach(([key, value]) => {
+    if (value && value.trim() !== "") body.append(key, value);
+  });
+
+  const response = await fetch(BOOKING_SUBMIT_ADDR, {
+    method: "POST",
+    headers: { "Content-Type": "application/x-www-form-urlencoded" },
+    body: body.toString(),
+  });
+  const text = await response.text();
+  let code: string | undefined;
+  try {
+    code = (JSON.parse(text) as { code?: string }).code;
+  } catch {
+    code = undefined;
+  }
+  if (!response.ok || code !== "OK") {
+    throw new Error("Booking request was not accepted");
+  }
+}

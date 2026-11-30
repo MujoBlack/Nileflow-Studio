@@ -54,14 +54,14 @@ export const legalCopy = {
     body: [
       "We collect the details you give us when you book a session or send a project enquiry: your name, email address, phone number and anything you choose to write about your project.",
       "We use them only to confirm and run your session, and to answer your enquiry. We do not sell your details or share them for advertising.",
-      "Payments are processed by our payment provider, so card details never reach us. Ask us at hello@nileflowhouse.com if you want your details removed.",
+      "We don't take payments online. Ask us at hello@nileflowhouse.com if you want your details removed.",
     ],
   },
   terms: {
     title: "Studio terms",
     body: [
-      "A booking is held with a 30% deposit. The remaining 70% is paid at the studio when the session ends, by card or TWINT.",
-      "You can move or cancel free of charge up to 48 hours before the start time. Inside 48 hours the deposit is kept, because the room can no longer be re-let.",
+      "Nothing is paid online. You pay at the studio when the session ends, in cash or by TWINT.",
+      "You can move or cancel free of charge up to 48 hours before the start time. Inside 48 hours, please let us know as early as you can, because the room can no longer be re-let.",
       "Sessions start and end at the time booked. Overruns are charged at the hourly rate for the session type, subject to the room being free.",
       "We keep a copy of your session files for 30 days after the session. Take your stems with you on the day.",
     ],

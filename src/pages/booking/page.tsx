@@ -186,8 +186,7 @@ export default function ManageBooking() {
                   <div className="mt-5 flex items-start gap-3 rounded-card border border-primary-500/30 bg-primary-500/[0.07] p-4">
                     <Icon name="ri-refund-2-line" className="mt-0.5 text-lg text-primary-500" />
                     <p className="text-[13px] leading-relaxed text-foreground-800">
-                      Cancelled. Your deposit of {formatCHF(booking.deposit)} is refunded within five
-                      working days.
+                      Cancelled. Nothing was charged, so there&apos;s nothing to refund.
                     </p>
                   </div>
                 )}
@@ -239,9 +238,8 @@ export default function ManageBooking() {
                       Cancel this <em>booking?</em>
                     </h2>
                     <p className="mt-3 text-[13px] leading-relaxed text-foreground-700">
-                      You&apos;re more than {CANCELLATION_HOURS} hours before the start time, so your
-                      deposit of {formatCHF(booking.deposit)} is refunded in full within five working
-                      days. The room will be released.
+                      You&apos;re more than {CANCELLATION_HOURS} hours before the start time, so you can cancel
+                      free of charge. The room will be released.
                     </p>
                     <div className="mt-5 flex flex-col gap-3 sm:flex-row">
                       <button

@@ -1,4 +1,3 @@
-import { useState } from "react";
 import {
   findSession,
   formatCHF,
@@ -13,41 +12,26 @@ interface DepositStepProps {
   draft: BookingDraft;
   processing: boolean;
   total: number;
-  deposit: number;
+  error?: string;
   onPay: (method: string) => void;
 }
 
-const METHODS = [
-  {
-    id: "card",
-    label: "Card",
-    note: "Visa, Mastercard, American Express",
-    icon: "ri-bank-card-line",
-  },
-  {
-    id: "twint",
-    label: "TWINT",
-    note: "Pay with the TWINT app",
-    icon: "ri-smartphone-line",
-  },
-];
-
 /**
- * Payment is simulated for now. When Stripe is connected this component is the
- * only thing that has to change — it already receives the amount to charge.
+ * No online payment: the request is sent to the studio, who confirm the slot.
+ * The customer pays at the studio in cash or by TWINT.
  */
-export default function DepositStep({ draft, processing, total, deposit, onPay }: DepositStepProps) {
-  const [method, setMethod] = useState("card");
+export default function DepositStep({ draft, processing, total, error, onPay }: DepositStepProps) {
   const session = findSession(draft.sessionId);
   const price = priceBreakdown(session.rate, draft.hours, draft.extras);
 
   return (
     <div>
       <h3 className="headline text-[clamp(1.5rem,3.2vw,2.2rem)] text-foreground-950">
-        Check and <em>confirm.</em>
+        Check and <em>send.</em>
       </h3>
       <p className="mt-3 max-w-[560px] text-sm leading-relaxed text-foreground-700">
-        We hold the room with a 30% deposit. The rest is paid at the studio.
+        Send us your request and we&apos;ll confirm the slot by email, usually within a day.
+        Nothing is paid online: you pay at the studio after your session, in cash or by TWINT.
       </p>
 
       <div className="mt-7 overflow-hidden rounded-card border border-white/[0.08]">
@@ -105,76 +89,34 @@ export default function DepositStep({ draft, processing, total, deposit, onPay }
         </div>
       </div>
 
-      <div className="mt-6">
-        <p className="text-[11px] uppercase tracking-[0.14em] text-foreground-600">
-          Deposit due now — {formatCHF(deposit)}
-        </p>
-        <div className="mt-2.5 grid grid-cols-1 gap-2.5 sm:grid-cols-2">
-          {METHODS.map((option) => {
-            const active = method === option.id;
-            return (
-              <button
-                key={option.id}
-                type="button"
-                onClick={() => setMethod(option.id)}
-                aria-pressed={active}
-                className={`flex cursor-pointer items-center gap-3 rounded-card border p-4 text-left transition-colors duration-200 ${
-                  active
-                    ? "border-primary-500 bg-primary-500/[0.08]"
-                    : "border-white/[0.08] bg-background-100 hover:border-primary-500/40"
-                }`}
-              >
-                <span
-                  className={`flex h-9 w-9 items-center justify-center rounded-[8px] ${
-                    active ? "bg-primary-500 text-background-50" : "bg-background-200 text-primary-500"
-                  }`}
-                >
-                  <Icon name={option.icon} className="text-lg" />
-                </span>
-                <span className="min-w-0 flex-1">
-                  <span className="block text-[13px] font-medium text-foreground-950">
-                    {option.label}
-                  </span>
-                  <span className="mt-0.5 block text-[11.5px] text-foreground-600">
-                    {option.note}
-                  </span>
-                </span>
-                <span
-                  className={`flex h-4 w-4 shrink-0 items-center justify-center rounded-full border ${
-                    active ? "border-primary-500 bg-primary-500" : "border-white/20"
-                  }`}
-                  aria-hidden="true"
-                >
-                  {active && <span className="h-1.5 w-1.5 rounded-full bg-background-50" />}
-                </span>
-              </button>
-            );
-          })}
-        </div>
-      </div>
-
       <div className="mt-6 rounded-card border border-white/[0.08] bg-background-100 p-4">
         <p className="flex items-start gap-2.5 text-[12px] leading-relaxed text-foreground-600">
-          <Icon name="ri-lock-2-line" className="mt-0.5 text-sm text-primary-500" />
-          Payments are handled by Stripe with card and TWINT. Nothing is charged in this preview.
+          <Icon name="ri-information-line" className="mt-0.5 text-sm text-primary-500" />
+          Nothing is charged now. Pay at the studio in cash or by TWINT.
         </p>
       </div>
+
+      {error && (
+        <p role="alert" className="mt-6 rounded-card border border-red-400/30 bg-red-500/[0.08] p-4 text-[12.5px] leading-relaxed text-foreground-900">
+          {error}
+        </p>
+      )}
 
       <button
         type="button"
-        onClick={() => onPay(method)}
+        onClick={() => onPay("request")}
         disabled={processing}
         className="mt-6 inline-flex w-full cursor-pointer items-center justify-center gap-2 whitespace-nowrap rounded-pill bg-primary-500 px-6 py-4 font-display text-[13px] uppercase tracking-[0.12em] text-background-50 transition-colors duration-200 hover:bg-primary-400 disabled:cursor-wait disabled:opacity-70 sm:w-auto"
       >
         {processing ? (
           <>
             <Icon name="ri-loader-4-line" className="animate-spin text-base" />
-            Processing…
+            Sending…
           </>
         ) : (
           <>
-            Pay {formatCHF(deposit)} deposit
-            <Icon name="ri-arrow-right-up-line" className="text-base" />
+            Send booking request
+            <Icon name="ri-send-plane-line" className="text-base" />
           </>
         )}
       </button>
