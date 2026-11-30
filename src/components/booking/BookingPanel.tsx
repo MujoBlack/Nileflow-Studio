@@ -12,6 +12,8 @@ import {
   createBooking,
   emptyDraft,
   sendBookingRequest,
+  BookingClashError,
+  clearTakenSlots,
   findSession,
   priceBreakdown,
 } from "@/lib/booking";
@@ -160,9 +162,14 @@ export default function BookingPanel({ open, initialSessionId, onClose }: Bookin
     setSendError("");
     const booking = createBooking(draft, method);
     try {
-      await sendBookingRequest(booking);
-      setDone(booking);
-    } catch {
+      const ref = await sendBookingRequest(booking);
+      setDone({ ...booking, ref });
+    } catch (err) {
+      if (err instanceof BookingClashError) {
+        clearTakenSlots();
+        setSendError(`${err.message} Go back to "Date & time" to choose another.`);
+        return;
+      }
       setSendError(
         "We couldn't send your request just now. Please try again, or email or WhatsApp us and we'll book you in.",
       );

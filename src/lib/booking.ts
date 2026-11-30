@@ -1,4 +1,5 @@
 import { sessions } from "@/mocks/sessions";
+import { SUPABASE_URL, backendReady, functionUrl, supabaseHeaders } from "@/lib/backend";
 
 /* ------------------------------------------------------------------ *
  * Session types and rates
@@ -115,23 +116,45 @@ export function isPast(iso: string): boolean {
 }
 
 /* ------------------------------------------------------------------ *
- * Mock availability
+ * Availability
  *
- * Deterministic on purpose: the same day always shows the same busy slots,
- * so the flow stays believable across reloads without any backend.
+ * Taken hours come from the bookings database (public.taken_slots, which
+ * returns no customer data). Loaded per month and cached here.
  * ------------------------------------------------------------------ */
 
-function hash(input: string): number {
-  let h = 0;
-  for (let i = 0; i < input.length; i += 1) {
-    h = (h * 31 + input.charCodeAt(i)) % 1000003;
+const takenByDay = new Map<string, Array<{ start: number; hours: number }>>();
+const loadedRanges = new Set<string>();
+
+export async function loadTakenSlots(fromDay: string, toDay: string): Promise<void> {
+  if (!backendReady) return;
+  const key = `${fromDay}:${toDay}`;
+  if (loadedRanges.has(key)) return;
+  const res = await fetch(`${SUPABASE_URL}/rest/v1/rpc/taken_slots`, {
+    method: "POST",
+    headers: supabaseHeaders(),
+    body: JSON.stringify({ from_day: fromDay, to_day: toDay }),
+  });
+  if (!res.ok) return;
+  const rows = (await res.json()) as Array<{ day: string; start_hour: number; hours: number }>;
+  for (let d = fromISODate(fromDay); toISODate(d) <= toDay; d.setDate(d.getDate() + 1)) {
+    takenByDay.set(toISODate(d), []);
   }
-  return h;
+  rows.forEach((row) => {
+    const list = takenByDay.get(row.day) ?? [];
+    list.push({ start: row.start_hour, hours: row.hours });
+    takenByDay.set(row.day, list);
+  });
+  loadedRanges.add(key);
 }
 
-/** Roughly one start time in three is already taken. */
+/** Forget cached availability, e.g. after a clash when sending. */
+export function clearTakenSlots(): void {
+  takenByDay.clear();
+  loadedRanges.clear();
+}
+
 export function isSlotTaken(iso: string, hour: number): boolean {
-  return hash(`${iso}:${hour}`) % 100 < 33;
+  return (takenByDay.get(iso) ?? []).some((b) => hour >= b.start && hour < b.start + b.hours);
 }
 
 /** Start times that still leave room for the chosen session length. */
@@ -488,14 +511,35 @@ export function createAdminReservation(input: AdminReservationInput): StoredBook
 
 /* ------------------------------------------------------------------ *
  * Sending a booking request to the studio
- * Until the real backend (Supabase + Stripe + Resend) exists, requests go
- * through the same Readdy form endpoint as the quote form, which emails
- * the studio inbox.
+ * With the Supabase backend configured (src/lib/backend.ts), the
+ * create-booking function saves the booking and emails studio and customer.
+ * Without it, requests fall back to the Readdy form endpoint.
  * ------------------------------------------------------------------ */
 
 const BOOKING_SUBMIT_ADDR = "https://readdy.ai/api/form/dbdmdtr0h265e6qa8s4g";
 
-export async function sendBookingRequest(booking: StoredBooking): Promise<void> {
+export class BookingClashError extends Error {}
+
+export async function sendBookingRequest(booking: StoredBooking): Promise<string> {
+  if (backendReady) {
+    const res = await fetch(functionUrl("create-booking"), {
+      method: "POST",
+      headers: supabaseHeaders(),
+      body: JSON.stringify({
+        sessionId: booking.sessionId,
+        date: booking.date,
+        startHour: booking.startHour,
+        hours: booking.hours,
+        extras: booking.extras,
+        ...booking.customer,
+      }),
+    });
+    const data = (await res.json().catch(() => ({}))) as { ok?: boolean; ref?: string; error?: string };
+    if (res.status === 409) throw new BookingClashError(data.error ?? "That time was just taken.");
+    if (!res.ok || !data.ok || !data.ref) throw new Error(data.error ?? "Booking was not saved");
+    return data.ref;
+  }
+
   const extras = booking.extras
     .map((id) => findExtra(id)?.name ?? id)
     .join(", ");
@@ -538,4 +582,5 @@ export async function sendBookingRequest(booking: StoredBooking): Promise<void> 
   if (!response.ok || code !== "OK") {
     throw new Error("Booking request was not accepted");
   }
+  return booking.ref;
 }
