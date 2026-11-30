@@ -512,7 +512,7 @@ export function createAdminReservation(input: AdminReservationInput): StoredBook
 /* ------------------------------------------------------------------ *
  * Sending a booking request to the studio
  * With the Supabase backend configured (src/lib/backend.ts), the
- * create-booking function saves the booking and emails studio and customer.
+ * create-booking function saves the booking and emails studio and customer (Gmail SMTP).
  * Without it, requests fall back to the Readdy form endpoint.
  * ------------------------------------------------------------------ */
 
