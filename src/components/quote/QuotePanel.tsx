@@ -4,6 +4,7 @@ import usePanelBehavior from "@/hooks/usePanelBehavior";
 import { services } from "@/mocks/services";
 import { siteInfo } from "@/mocks/site";
 import Icon from "@/components/base/Icon";
+import PhoneField from "@/components/form/PhoneField";
 
 const SUBMIT_ADDR = "https://readdy.ai/api/form/dbdmdtr0h265e6qa8s4g";
 
@@ -185,7 +186,7 @@ export default function QuotePanel({ open, initialService, onClose }: QuotePanel
                     type="text"
                     required
                     autoComplete="name"
-                    placeholder="Camilla Gonzo"
+                    placeholder="Your name"
                     className={`mt-2 ${inputClass}`}
                   />
                 </div>
@@ -209,15 +210,9 @@ export default function QuotePanel({ open, initialService, onClose }: QuotePanel
                   <label htmlFor="qy-phone" className="block text-[11px] uppercase tracking-[0.14em] text-foreground-600">
                     Phone
                   </label>
-                  <input
-                    id="qy-phone"
-                    name="phone"
-                    type="tel"
-                    autoComplete="tel"
-                    defaultValue="+41 "
-                    placeholder="+41 79 000 00 00"
-                    className={`mt-2 ${inputClass}`}
-                  />
+                  <div className="mt-2">
+                    <PhoneField id="qy-phone" name="phone" value="" inputClass={inputClass} />
+                  </div>
                 </div>
 
                 <div className="min-w-0">
@@ -228,7 +223,7 @@ export default function QuotePanel({ open, initialService, onClose }: QuotePanel
                     id="qy-service"
                     name="service"
                     defaultValue={preselected}
-                    className={`mt-2 cursor-pointer ${inputClass}`}
+                    className={`mt-2 nfh-select ${inputClass}`}
                   >
                     <option value="">Choose a service</option>
                     {SERVICE_OPTIONS.map((option) => (
@@ -298,7 +293,7 @@ export default function QuotePanel({ open, initialService, onClose }: QuotePanel
                     id="qy-budget"
                     name="budget"
                     defaultValue=""
-                    className={`mt-2 cursor-pointer ${inputClass}`}
+                    className={`mt-2 nfh-select ${inputClass}`}
                   >
                     <option value="">Choose a range</option>
                     {BUDGETS.map((option) => (

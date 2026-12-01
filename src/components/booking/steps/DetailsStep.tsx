@@ -1,6 +1,7 @@
 import type { ReactNode } from "react";
 import type { BookingDraft } from "@/lib/booking";
 import Icon from "@/components/base/Icon";
+import PhoneField from "@/components/form/PhoneField";
 
 interface StepProps {
   draft: BookingDraft;
@@ -61,7 +62,7 @@ export default function DetailsStep({ draft, update, errors }: StepProps) {
             autoComplete="name"
             value={draft.name}
             onChange={(e) => update({ name: e.target.value })}
-            placeholder="Camilla Gonzo"
+            placeholder="Your full name"
             className={inputClass}
           />
         </Field>
@@ -80,15 +81,11 @@ export default function DetailsStep({ draft, update, errors }: StepProps) {
         </Field>
 
         <Field label="Phone" htmlFor="bk-phone" error={errors.phone}>
-          <input
+          <PhoneField
             id="bk-phone"
-            name="phone"
-            type="tel"
-            autoComplete="tel"
             value={draft.phone}
-            onChange={(e) => update({ phone: e.target.value })}
-            placeholder="+41 79 000 00 00"
-            className={inputClass}
+            onChange={(phone) => update({ phone })}
+            inputClass={inputClass}
           />
         </Field>
 
