@@ -43,7 +43,6 @@ const TAB_GROUPS = [
     tabs: [
       { id: "overview", label: "Overview", icon: "ri-dashboard-line" },
       { id: "calendar", label: "Calendar", icon: "ri-calendar-2-line" },
-      { id: "reserve", label: "New booking or hold", icon: "ri-calendar-event-line" },
       { id: "bookings", label: "Bookings", icon: "ri-list-check-2" },
       { id: "quotes", label: "Quote requests", icon: "ri-mail-line" },
     ],
@@ -63,12 +62,15 @@ const TAB_GROUPS = [
     ],
   },
 ];
-const TABS = TAB_GROUPS.flatMap((g) => g.tabs);
+const TABS = [...TAB_GROUPS.flatMap((g) => g.tabs), { id: "reserve", label: "New booking or hold", icon: "ri-calendar-event-line" }];
+/** Phone: the bottom bar holds these; everything else sits under "More". */
+const BAR_TABS = ["overview", "calendar", "bookings"];
+const MORE_TABS = TABS.filter((t) => t.id !== "reserve" && !BAR_TABS.includes(t.id));
 type Tab = (typeof TABS)[number]["id"];
 
 const HEADINGS: Record<string, [string, string]> = {
   overview: ["Today at", "the studio."],
-  calendar: ["The", "week."],
+  calendar: ["The", "month."],
   reserve: ["Hold the", "room."],
   bookings: ["All", "bookings."],
   quotes: ["Quote", "requests."],
@@ -246,6 +248,7 @@ export default function Admin() {
   const [focus, setFocus] = useState<string | null>(null);
   const [prefill, setPrefill] = useState<ReservePrefill | null>(null);
   const [loading, setLoading] = useState(false);
+  const [moreOpen, setMoreOpen] = useState(false);
 
   const load = useCallback(async (s: AdminSession) => {
     setError("");
@@ -294,6 +297,7 @@ export default function Admin() {
   const go = (t: string) => {
     setTab(t as Tab);
     setFocus(null);
+    setMoreOpen(false);
     const url = new URL(window.location.href);
     url.searchParams.set("tab", t);
     window.history.replaceState(null, "", url);
@@ -383,7 +387,16 @@ export default function Admin() {
             </button>
           </div>
 
-          <nav aria-label="Admin sections" className="flex gap-1 overflow-x-auto px-3 pb-3 lg:flex-1 lg:flex-col lg:overflow-y-auto lg:pb-4">
+          <div className="hidden px-3 pb-3 lg:block">
+            <button type="button" onClick={() => { setPrefill(null); go("reserve"); }}
+              className={`inline-flex w-full cursor-pointer items-center justify-center gap-2 whitespace-nowrap rounded-pill px-4 py-2.5 font-display text-[11px] uppercase tracking-[0.12em] transition-colors ${
+                tab === "reserve" ? "bg-primary-400 text-background-50" : "bg-primary-500 text-background-50 hover:bg-primary-400"}`}>
+              <Icon name="ri-add-line" className="text-sm" />
+              New booking or hold
+            </button>
+          </div>
+
+          <nav aria-label="Admin sections" className="hidden lg:flex lg:flex-1 lg:flex-col lg:gap-1 lg:overflow-y-auto lg:px-3 lg:pb-4">
             {TAB_GROUPS.map((group) => (
               <div key={group.label} className="contents lg:mb-3 lg:block">
                 <p className="hidden px-3 pb-1.5 pt-2 text-[9.5px] uppercase tracking-[0.18em] text-foreground-500 lg:block">{group.label}</p>
@@ -424,7 +437,7 @@ export default function Admin() {
           </div>
         </aside>
 
-        <main className="min-w-0 flex-1 px-5 py-8 md:px-8 lg:py-10">
+        <main className="min-w-0 flex-1 px-5 pb-32 pt-6 md:px-8 lg:py-10">
           <div className="flex flex-wrap items-end justify-between gap-4">
             <div>
               <p className="text-[11px] uppercase tracking-[0.2em] text-primary-500">
@@ -435,13 +448,6 @@ export default function Admin() {
               </h1>
             </div>
             <div className="flex flex-wrap items-center gap-2">
-              {tab !== "reserve" && (
-                <button type="button" onClick={() => { setPrefill(null); go("reserve"); }}
-                  className="inline-flex cursor-pointer items-center gap-2 whitespace-nowrap rounded-pill bg-primary-500 px-4 py-2 font-display text-[11px] uppercase tracking-[0.12em] text-background-50 transition-colors hover:bg-primary-400">
-                  <Icon name="ri-add-line" className="text-sm" />
-                  New booking or hold
-                </button>
-              )}
               <button type="button" onClick={() => load(session)} disabled={loading}
                 className="inline-flex cursor-pointer items-center gap-2 whitespace-nowrap rounded-pill border border-white/[0.12] px-4 py-2 text-[11px] uppercase tracking-[0.12em] text-foreground-700 transition-colors hover:bg-background-100 disabled:opacity-50">
                 <Icon name="ri-refresh-line" className={`text-sm ${loading ? "animate-spin" : ""}`} />
@@ -484,6 +490,93 @@ export default function Admin() {
           )}
         </main>
       </div>
+      <PhoneTabBar tab={tab} badge={badge} moreOpen={moreOpen} setMoreOpen={setMoreOpen}
+        go={go} onNew={() => { setPrefill(null); go("reserve"); }} onSignOut={signOutNow} me={me} />
+    </div>
+  );
+}
+
+function PhoneTabBar({ tab, badge, moreOpen, setMoreOpen, go, onNew, onSignOut, me }: {
+  tab: string;
+  badge: Record<string, number>;
+  moreOpen: boolean;
+  setMoreOpen: (open: boolean) => void;
+  go: (t: string) => void;
+  onNew: () => void;
+  onSignOut: () => void;
+  me: { name: string; email: string };
+}) {
+  const moreCount = MORE_TABS.reduce((sum, t) => sum + (badge[t.id] ?? 0), 0);
+  const inMore = MORE_TABS.some((t) => t.id === tab);
+  const Count = ({ n }: { n: number }) =>
+    n > 0 ? (
+      <span className="absolute -top-1 left-[calc(50%+6px)] flex h-[16px] min-w-[16px] items-center justify-center rounded-full bg-amber-400 px-1 text-[9.5px] font-semibold text-background-50">{n}</span>
+    ) : null;
+  const item = (id: string, label: string, icon: string, active: boolean, onClick: () => void, n = 0) => (
+    <button type="button" onClick={onClick} aria-current={active ? "page" : undefined}
+      className={`relative flex cursor-pointer flex-col items-center gap-1 py-1 text-[10.5px] transition-colors ${active ? "text-primary-500" : "text-foreground-600"}`}>
+      <Icon name={icon} className="text-[21px] leading-none" />
+      {label}
+      <Count n={n} />
+    </button>
+  );
+
+  return (
+    <div className="lg:hidden">
+      {moreOpen && (
+        <>
+          <button type="button" aria-label="Close menu" onClick={() => setMoreOpen(false)}
+            className="fixed inset-0 z-40 cursor-default bg-black/60" />
+          <div role="dialog" aria-label="More sections"
+            className="fixed inset-x-0 bottom-0 z-50 rounded-t-[22px] border-t border-white/[0.1] bg-background-100 px-4 pt-3"
+            style={{ paddingBottom: "calc(88px + env(safe-area-inset-bottom, 0px))" }}>
+            <span className="mx-auto mb-4 block h-1 w-9 rounded-full bg-white/[0.15]" />
+            <div className="grid grid-cols-2 gap-2">
+              {MORE_TABS.map((t) => (
+                <button key={t.id} type="button" onClick={() => go(t.id)}
+                  className={`relative flex cursor-pointer items-center gap-3 rounded-[12px] px-3.5 py-3.5 text-left text-[13px] transition-colors ${
+                    tab === t.id ? "bg-primary-500/[0.12] text-primary-500" : "bg-background-50 text-foreground-900 hover:bg-background-200"}`}>
+                  <Icon name={t.icon} className="text-lg" />
+                  <span className="flex-1">{t.label}</span>
+                  {badge[t.id] > 0 && (
+                    <span className="flex h-[18px] min-w-[18px] items-center justify-center rounded-full bg-amber-400 px-1 text-[10px] font-semibold text-background-50">{badge[t.id]}</span>
+                  )}
+                </button>
+              ))}
+            </div>
+            <div className="mt-4 flex items-center gap-3 border-t border-white/[0.08] pt-4">
+              <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-primary-500/[0.14] font-display text-[13px] text-primary-500">
+                {me.name.charAt(0).toUpperCase()}
+              </span>
+              <div className="min-w-0 flex-1">
+                <p className="truncate text-[13px] text-foreground-950">{me.name}</p>
+                <p className="truncate text-[11px] text-foreground-600">{me.email}</p>
+              </div>
+              <button type="button" onClick={onSignOut}
+                className="inline-flex cursor-pointer items-center gap-1.5 rounded-pill border border-white/[0.12] px-3 py-1.5 text-[11px] uppercase tracking-[0.1em] text-foreground-700">
+                <Icon name="ri-logout-box-line" className="text-sm" />
+                Sign out
+              </button>
+            </div>
+          </div>
+        </>
+      )}
+
+      <nav aria-label="Admin sections"
+        className="fixed inset-x-0 bottom-0 z-50 grid grid-cols-5 items-end border-t border-white/[0.08] bg-background-100/95 px-2 pt-2 backdrop-blur"
+        style={{ paddingBottom: "calc(10px + env(safe-area-inset-bottom, 0px))" }}>
+        {item("overview", "Today", "ri-dashboard-line", tab === "overview" && !moreOpen, () => go("overview"))}
+        {item("calendar", "Calendar", "ri-calendar-2-line", tab === "calendar" && !moreOpen, () => go("calendar"))}
+        <div className="flex justify-center">
+          <button type="button" onClick={onNew} aria-label="New booking or hold"
+            className={`-mt-6 flex h-[52px] w-[52px] cursor-pointer items-center justify-center rounded-full text-background-50 shadow-[0_6px_20px_rgba(0,0,0,0.5)] transition-colors ${
+              tab === "reserve" ? "bg-primary-400" : "bg-primary-500 hover:bg-primary-400"}`}>
+            <Icon name="ri-add-line" className="text-2xl" />
+          </button>
+        </div>
+        {item("bookings", "Bookings", "ri-list-check-2", tab === "bookings" && !moreOpen, () => go("bookings"), badge.bookings ?? 0)}
+        {item("more", "More", "ri-menu-line", inMore || moreOpen, () => setMoreOpen(!moreOpen), moreCount)}
+      </nav>
     </div>
   );
 }
