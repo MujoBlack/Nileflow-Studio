@@ -4,6 +4,7 @@ import Icon from "@/components/base/Icon";
 import {
   adminName,
   blockContact,
+  changePassword,
   createAdminBooking,
   deleteBooking,
   fetchAdmins,
@@ -57,7 +58,7 @@ const TAB_GROUPS = [
   {
     label: "Setup",
     tabs: [
-      { id: "team", label: "Team", icon: "ri-team-line" },
+      { id: "team", label: "Team and password", icon: "ri-team-line" },
       { id: "prices", label: "Prices and hours", icon: "ri-price-tag-3-line" },
     ],
   },
@@ -73,7 +74,7 @@ const HEADINGS: Record<string, [string, string]> = {
   quotes: ["Quote", "requests."],
   payments: ["Money", "in."],
   customers: ["Customers and", "bans."],
-  team: ["Who has", "access."],
+  team: ["Team and", "password."],
   prices: ["Rates and", "hours."],
 };
 
@@ -413,7 +414,7 @@ export default function Admin() {
               </span>
               <div className="min-w-0 flex-1">
                 <p className="truncate text-[13px] text-foreground-950">{me.name}</p>
-                <p className="truncate text-[11px] text-foreground-600">{session.email}</p>
+                <button type="button" onClick={() => go("team")} className="cursor-pointer truncate text-[11px] text-foreground-600 hover:text-primary-500">Change password</button>
               </div>
               <button type="button" onClick={signOutNow} aria-label="Sign out"
                 className="flex h-8 w-8 cursor-pointer items-center justify-center rounded-full text-foreground-600 transition-colors hover:bg-background-100 hover:text-foreground-950">
@@ -470,7 +471,10 @@ export default function Admin() {
                 {tab === "quotes" && <QuotesPanel quotes={quotes} onStatus={setQuoteStatus} />}
                 {tab === "payments" && <PaymentsPanel bookings={all} onPaid={(id, payment) => update(id, { payment })} />}
                 {tab === "customers" && <CustomersPanel bookings={all} blocked={blocked} onBlock={block} onUnblock={unblock} />}
-                {tab === "team" && <TeamPanel admins={admins} me={session.email} />}
+                {tab === "team" && (
+                  <TeamPanel admins={admins} me={session.email}
+                    onChangePassword={async (current, next) => { setSession(await changePassword(session.email, current, next)); }} />
+                )}
                 {tab === "prices" && <PricesPanel />}
               </>
             )}

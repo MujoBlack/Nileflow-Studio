@@ -91,6 +91,32 @@ export async function signIn(email: string, password: string): Promise<AdminSess
   }
 }
 
+/**
+ * Changes the signed-in admin's own password. The current password is checked
+ * first by signing in again; returns the fresh session to keep using.
+ */
+export async function changePassword(email: string, current: string, next: string): Promise<AdminSession> {
+  let session: AdminSession;
+  try {
+    session = await authRequest("password", { email, password: current });
+  } catch {
+    throw new Error("Your current password isn't right.");
+  }
+  const res = await fetch(`${SUPABASE_URL}/auth/v1/user`, {
+    method: "PUT",
+    headers: { apikey: SUPABASE_ANON_KEY, Authorization: `Bearer ${session.accessToken}`, "Content-Type": "application/json" },
+    body: JSON.stringify({ password: next }),
+  });
+  if (!res.ok) {
+    const data = (await res.json().catch(() => ({}))) as { msg?: string; message?: string; error_description?: string };
+    const msg = data.msg || data.message || data.error_description || "";
+    if (/same/i.test(msg)) throw new Error("The new password must be different from the current one.");
+    if (/weak|short|characters/i.test(msg)) throw new Error("That password is too weak. Use at least 8 characters with letters and numbers.");
+    throw new Error("Couldn't change the password. Try again.");
+  }
+  return session;
+}
+
 export async function signOut(session: AdminSession | null) {
   save(null);
   if (!session) return;
