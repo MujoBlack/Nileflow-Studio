@@ -187,7 +187,7 @@ function ticketEmail(o: {
   a{color:#5EC4B6}
 </style></head>
 <body style="margin:0;padding:0;background:#18181B;">
-<div style="display:none;max-height:0;overflow:hidden;opacity:0;">Your request ${esc(o.ref)} is in: ${esc(shortDay(o.day))}, ${time}. Pay at the studio, cash or TWINT.</div>
+<div style="display:none;max-height:0;overflow:hidden;opacity:0;">You're booked: ${esc(shortDay(o.day))}, ${time} (${esc(o.ref)}). Pay at the studio, cash or TWINT.</div>
 <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" bgcolor="#18181B" style="background:#18181B;">
 <tr><td align="center" style="padding:32px 12px;">
 <table role="presentation" class="wrap" width="600" cellpadding="0" cellspacing="0" border="0" style="width:600px;max-width:600px;">
@@ -198,7 +198,7 @@ function ticketEmail(o: {
 
   <tr><td align="center" class="px" style="padding:0 20px;">
     <h1 style="margin:0;font-size:0;line-height:0;"><img src="${SITE}/images/email-headline.png" width="600" alt="Your session pass" style="display:block;margin:0 auto;border:0;width:100%;max-width:600px;height:auto;color:#F4F4F6;font:800 40px Impact,'Arial Black',sans-serif;text-transform:uppercase;"></h1>
-    <p style="${B}margin:16px auto 0;max-width:440px;font-size:15px;line-height:1.6;color:#C9C9D0;">Hi ${esc(o.firstName)}, your request is in. We'll confirm by email, usually within a day. Keep this pass handy.</p>
+    <p style="${B}margin:16px auto 0;max-width:440px;font-size:15px;line-height:1.6;color:#C9C9D0;">Hi ${esc(o.firstName)}, you're booked and the time is yours. Keep this pass handy and show up a few minutes early.</p>
   </td></tr>
 
   <tr><td style="padding-top:32px;">
@@ -308,7 +308,7 @@ function studioEmail(o: {
 
   <tr><td class="px" style="padding:0 4px 20px;">
     <p style="margin:0;line-height:0;">${bold("New booking", 40, 0, "F4F4F6", "18181B")}</p>
-    <p style="${B}margin:12px 0 0;font-size:15px;line-height:1.6;color:#C9C9D0;">${esc(o.name)} asked for a ${esc(o.session.toLowerCase())}. Confirm it in the admin page, then reply so they know it's on.</p>
+    <p style="${B}margin:12px 0 0;font-size:15px;line-height:1.6;color:#C9C9D0;">${esc(o.name)} booked a ${esc(o.session.toLowerCase())}. It's confirmed automatically and already in the admin calendar.</p>
   </td></tr>
 
   <tr><td>
@@ -439,6 +439,7 @@ Deno.serve(async (req) => {
         project: project || null,
         first_time: firstTime || null,
         notes: notes || null,
+        status: "confirmed",
       })
       .select("ref, manage_key")
       .single();
@@ -474,7 +475,7 @@ Deno.serve(async (req) => {
 
   const customerMail = await sendEmail(
     [email],
-    `Booking request received: ${session.name}, ${shortDay(day)} at ${hh(startHour)}`,
+    `Booking confirmed: ${session.name}, ${shortDay(day)} at ${hh(startHour)}`,
     ticketEmail({
       sessionId,
       ref,

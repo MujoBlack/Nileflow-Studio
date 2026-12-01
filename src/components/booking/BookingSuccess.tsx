@@ -88,19 +88,18 @@ export default function BookingSuccess({ booking, onDone, onRestart }: BookingSu
           <Icon name="ri-check-line" className="text-3xl" />
         </span>
         <h2 className="headline mt-6 text-[clamp(2rem,5vw,3.4rem)] text-foreground-950">
-          Request <em>sent.</em>
+          You&apos;re <em>booked.</em>
         </h2>
         <p className="mt-3 max-w-[440px] text-sm leading-relaxed text-foreground-700">
-          We&apos;ve got your request and will confirm by email to{" "}
-          <span className="text-foreground-950">{booking.customer.email}</span>, usually within a
-          day. You pay at the studio in cash or by TWINT.
+          Your session is confirmed. We&apos;ve emailed your pass to{" "}
+          <span className="text-foreground-950">{booking.customer.email}</span>. You pay at the studio in cash or by TWINT.
         </p>
       </div>
 
       <div className="mt-8 overflow-hidden rounded-card border border-white/[0.08] bg-background-100">
         <div className="flex flex-col items-center gap-1 border-b border-white/[0.08] px-5 py-4 text-center">
           <span className="text-[10px] uppercase tracking-[0.2em] text-foreground-600">
-            Request reference
+            Booking reference
           </span>
           <span className="font-display text-2xl font-bold tracking-[0.08em] text-primary-500">
             {booking.ref}

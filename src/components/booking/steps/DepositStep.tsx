@@ -17,7 +17,7 @@ interface DepositStepProps {
 }
 
 /**
- * No online payment: the request is sent to the studio, who confirm the slot.
+ * No online payment: the booking is confirmed straight away, paid at the studio.
  * The customer pays at the studio in cash or by TWINT.
  */
 export default function DepositStep({ draft, processing, total, error, onPay }: DepositStepProps) {
@@ -27,10 +27,10 @@ export default function DepositStep({ draft, processing, total, error, onPay }: 
   return (
     <div>
       <h3 className="headline text-[clamp(1.5rem,3.2vw,2.2rem)] text-foreground-950">
-        Check and <em>send.</em>
+        Check and <em>book.</em>
       </h3>
       <p className="mt-3 max-w-[560px] text-sm leading-relaxed text-foreground-700">
-        Send us your request and we&apos;ll confirm the slot by email, usually within a day.
+        Book now and the slot is yours straight away. We email you a confirmation.
         Nothing is paid online: you pay at the studio after your session, in cash or by TWINT.
       </p>
 
@@ -111,12 +111,12 @@ export default function DepositStep({ draft, processing, total, error, onPay }: 
         {processing ? (
           <>
             <Icon name="ri-loader-4-line" className="animate-spin text-base" />
-            Sending…
+            Booking…
           </>
         ) : (
           <>
-            Send booking request
-            <Icon name="ri-send-plane-line" className="text-base" />
+            Confirm booking
+            <Icon name="ri-check-line" className="text-base" />
           </>
         )}
       </button>

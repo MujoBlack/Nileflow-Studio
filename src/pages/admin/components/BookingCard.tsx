@@ -1,7 +1,7 @@
 import { useState } from "react";
 import Icon from "@/components/base/Icon";
 import type { AdminBooking } from "@/lib/adminApi";
-import { PAYMENT_LABEL, Pill, STATUS_LABEL, STATUS_TONE, chf, isHold, prettyDay, range } from "@/pages/admin/components/ui";
+import { PAYMENT_LABEL, Pill, STATUS_LABEL, STATUS_TONE, chf, hasStarted, isHold, prettyDay, range, shownStatus } from "@/pages/admin/components/ui";
 
 export type BookingPatch = Partial<Pick<AdminBooking, "status" | "payment" | "notes">>;
 
@@ -12,13 +12,18 @@ export default function BookingCard({
   booking,
   onUpdate,
   onDelete,
+  banned = false,
+  onBan,
 }: {
   booking: AdminBooking;
   onUpdate: (patch: BookingPatch) => Promise<void>;
   onDelete: () => Promise<void>;
+  banned?: boolean;
+  onBan?: (reason: string | null) => Promise<void>;
 }) {
   const [busy, setBusy] = useState(false);
-  const [confirm, setConfirm] = useState<"cancel" | "delete" | null>(null);
+  const [confirm, setConfirm] = useState<"cancel" | "delete" | "ban" | null>(null);
+  const [reason, setReason] = useState("");
   const [editingNotes, setEditingNotes] = useState(false);
   const [notes, setNotes] = useState(booking.notes ?? "");
   const run = async (fn: () => Promise<void>) => {
@@ -33,6 +38,10 @@ export default function BookingCard({
   const hold = isHold(booking);
   const digits = booking.phone.replace(/\D/g, "");
   const live = booking.status === "requested" || booking.status === "confirmed";
+  const status = shownStatus(booking);
+  const started = hasStarted(booking);
+  const noShow = booking.status === "no_show";
+  const paid = booking.payment === "paid_cash" || booking.payment === "paid_twint";
 
   return (
     <li className={`rounded-card border bg-background-100 p-5 ${hold ? "border-amber-400/25" : "border-white/[0.08]"}`}>
@@ -47,7 +56,8 @@ export default function BookingCard({
           </p>
         </div>
         <div className="flex items-center gap-2">
-          {hold ? <Pill tone="amber">Studio hold</Pill> : <Pill tone={STATUS_TONE[booking.status]}>{STATUS_LABEL[booking.status]}</Pill>}
+          {hold ? <Pill tone="amber">Studio hold</Pill> : <Pill tone={STATUS_TONE[status]}>{STATUS_LABEL[status]}</Pill>}
+          {banned && !hold && <Pill tone="red">Banned</Pill>}
           {!hold && <span className="font-display text-[15px] text-foreground-950">{chf(booking.total_chf)}</span>}
         </div>
       </div>
@@ -104,19 +114,7 @@ export default function BookingCard({
       </div>
 
       <div className="mt-4 flex flex-wrap gap-2 border-t border-white/[0.06] pt-4">
-        {!hold && booking.status === "requested" && (
-          <button type="button" disabled={busy} onClick={() => run(() => onUpdate({ status: "confirmed" }))}
-            className={`${btn} border-primary-500 bg-primary-500 text-background-50 hover:bg-primary-400`}>
-            Confirm
-          </button>
-        )}
-        {!hold && booking.status === "confirmed" && (
-          <button type="button" disabled={busy} onClick={() => run(() => onUpdate({ status: "completed" }))}
-            className={`${btn} border-white/[0.15] text-foreground-800 hover:border-primary-500/60`}>
-            Mark done
-          </button>
-        )}
-        {!hold && booking.status !== "cancelled" && booking.payment === "on_site" && (
+        {!hold && !noShow && booking.status !== "cancelled" && booking.payment === "on_site" && (
           <>
             <button type="button" disabled={busy} onClick={() => run(() => onUpdate({ payment: "paid_cash" }))}
               className={`${btn} border-white/[0.15] text-foreground-800 hover:border-primary-500/60`}>
@@ -128,10 +126,22 @@ export default function BookingCard({
             </button>
           </>
         )}
-        {!hold && (booking.payment === "paid_cash" || booking.payment === "paid_twint") && (
+        {!hold && paid && (
           <button type="button" disabled={busy} onClick={() => run(() => onUpdate({ payment: "on_site" }))}
             className={`${btn} border-white/[0.15] text-foreground-600`}>
             Undo payment
+          </button>
+        )}
+        {!hold && started && !paid && (live || booking.status === "completed") && (
+          <button type="button" disabled={busy} onClick={() => run(() => onUpdate({ status: "no_show" }))}
+            className={`${btn} border-amber-400/40 text-amber-300 hover:bg-amber-400/10`}>
+            <Icon name="ri-user-unfollow-line" className="mr-1 text-xs" />No-show
+          </button>
+        )}
+        {!hold && noShow && (
+          <button type="button" disabled={busy} onClick={() => run(() => onUpdate({ status: "confirmed" }))}
+            className={`${btn} border-white/[0.15] text-foreground-600`}>
+            Undo no-show
           </button>
         )}
         {!editingNotes && (
@@ -169,7 +179,25 @@ export default function BookingCard({
             </button>
           )
         )}
+        {!hold && onBan && !banned && confirm !== "ban" && (
+          <button type="button" onClick={() => setConfirm("ban")}
+            className={`${btn} border-white/[0.15] text-foreground-600 hover:border-rose-400/60 hover:text-rose-300`}>
+            <Icon name="ri-forbid-line" className="mr-1 text-xs" />Ban client
+          </button>
+        )}
       </div>
+      {confirm === "ban" && onBan && (
+        <div className="mt-3 flex flex-wrap items-center gap-2">
+          <input value={reason} onChange={(e) => setReason(e.target.value)} placeholder="Reason (only the team sees it)"
+            className="min-w-0 flex-1 box-border rounded-[10px] border border-white/[0.12] bg-background-50 px-3 py-2 text-[13px] text-foreground-950 placeholder:text-foreground-500 focus:border-rose-400 focus:outline-none" />
+          <button type="button" disabled={busy} onClick={() => run(() => onBan(reason.trim() || null))}
+            className={`${btn} border-rose-400 bg-rose-400/15 text-rose-200`}>
+            Ban {booking.name.split(" ")[0]}
+          </button>
+          <button type="button" onClick={() => setConfirm(null)} className={`${btn} border-white/[0.15] text-foreground-700`}>Keep</button>
+          <p className="w-full text-[11.5px] text-foreground-600">Their email and phone can't book or send quote requests any more. This booking stays as it is.</p>
+        </div>
+      )}
       {confirm === "cancel" && (
         <p className="mt-2 text-[11.5px] text-foreground-600">The customer isn't emailed automatically. Let them know by email or WhatsApp.</p>
       )}

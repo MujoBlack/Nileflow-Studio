@@ -1,22 +1,29 @@
 import { useMemo, useState } from "react";
 import Icon from "@/components/base/Icon";
-import type { AdminBooking } from "@/lib/adminApi";
+import type { AdminBooking, BlockedContact } from "@/lib/adminApi";
 import BookingCard from "@/pages/admin/components/BookingCard";
 import type { BookingPatch } from "@/pages/admin/components/BookingCard";
-import { Empty, inputClass, isHold, todayZurich } from "@/pages/admin/components/ui";
+import { Empty, hasEnded, inputClass, isHold, isLive } from "@/pages/admin/components/ui";
 
 const FILTERS = [
   { id: "upcoming", label: "Upcoming" },
-  { id: "requested", label: "To confirm" },
   { id: "holds", label: "Studio holds" },
   { id: "past", label: "Past" },
+  { id: "no_show", label: "No-shows" },
   { id: "cancelled", label: "Cancelled" },
   { id: "all", label: "All" },
 ] as const;
 export type BookingFilter = (typeof FILTERS)[number]["id"];
 
-export default function BookingsPanel({ bookings, filter, setFilter, focus, onUpdate, onDelete }: {
+export function isBanned(blocked: BlockedContact[], b: Pick<AdminBooking, "email" | "phone">) {
+  const digits = b.phone.replace(/\D/g, "");
+  return blocked.some((x) => (x.email && x.email.toLowerCase() === b.email.toLowerCase()) || (x.phone && digits && x.phone.replace(/\D/g, "") === digits));
+}
+
+export default function BookingsPanel({ bookings, blocked, onBan, filter, setFilter, focus, onUpdate, onDelete }: {
   bookings: AdminBooking[];
+  blocked: BlockedContact[];
+  onBan: (b: AdminBooking, reason: string | null) => Promise<void>;
   filter: BookingFilter;
   setFilter: (f: BookingFilter) => void;
   focus: string | null;
@@ -24,25 +31,24 @@ export default function BookingsPanel({ bookings, filter, setFilter, focus, onUp
   onDelete: (id: string) => Promise<void>;
 }) {
   const [q, setQ] = useState("");
-  const today = todayZurich();
   const shown = useMemo(() => {
-    const live = (b: AdminBooking) => b.status === "requested" || b.status === "confirmed";
+    const live = isLive;
     let list = bookings;
     if (focus) list = list.filter((b) => b.id === focus);
     else {
       switch (filter) {
-        case "upcoming": list = list.filter((b) => b.day >= today && live(b)).reverse(); break;
-        case "requested": list = list.filter((b) => b.status === "requested").reverse(); break;
-        case "holds": list = list.filter((b) => isHold(b) && b.day >= today && live(b)).reverse(); break;
-        case "past": list = list.filter((b) => b.day < today && b.status !== "cancelled"); break;
+        case "upcoming": list = list.filter((b) => !hasEnded(b) && live(b)).reverse(); break;
+        case "holds": list = list.filter((b) => isHold(b) && !hasEnded(b) && live(b)).reverse(); break;
+        case "past": list = list.filter((b) => hasEnded(b) && b.status !== "cancelled"); break;
+        case "no_show": list = list.filter((b) => b.status === "no_show"); break;
         case "cancelled": list = list.filter((b) => b.status === "cancelled"); break;
       }
     }
     const term = q.trim().toLowerCase();
     if (term) list = list.filter((b) => [b.name, b.email, b.phone, b.ref, b.project ?? "", b.notes ?? ""].some((v) => v.toLowerCase().includes(term)));
     return list;
-  }, [bookings, filter, focus, q, today]);
-  const toConfirm = bookings.filter((b) => b.status === "requested").length;
+  }, [bookings, filter, focus, q]);
+  const noShows = bookings.filter((b) => b.status === "no_show").length;
 
   return (
     <div>
@@ -52,7 +58,7 @@ export default function BookingsPanel({ bookings, filter, setFilter, focus, onUp
             className={`cursor-pointer rounded-pill border px-3.5 py-1.5 text-[11px] uppercase tracking-[0.1em] transition-colors ${
               filter === f.id && !focus ? "border-primary-500 bg-primary-500/[0.12] text-primary-500" : "border-white/[0.12] text-foreground-700 hover:border-primary-500/50"}`}>
             {f.label}
-            {f.id === "requested" && toConfirm > 0 && <span className="ml-1.5 text-amber-200">{toConfirm}</span>}
+            {f.id === "no_show" && noShows > 0 && <span className="ml-1.5 text-amber-200">{noShows}</span>}
           </button>
         ))}
         <div className="relative ml-auto w-full sm:w-64">
@@ -71,7 +77,8 @@ export default function BookingsPanel({ bookings, filter, setFilter, focus, onUp
         ) : (
           <ul className="space-y-3">
             {shown.map((b) => (
-              <BookingCard key={b.id} booking={b} onUpdate={(p) => onUpdate(b.id, p)} onDelete={() => onDelete(b.id)} />
+              <BookingCard key={b.id} booking={b} onUpdate={(p) => onUpdate(b.id, p)} onDelete={() => onDelete(b.id)}
+                banned={!isHold(b) && isBanned(blocked, b)} onBan={(reason) => onBan(b, reason)} />
             ))}
           </ul>
         )}

@@ -20,7 +20,7 @@ import {
 import type { BookingDraft, StoredBooking } from "@/lib/booking";
 import Icon from "@/components/base/Icon";
 
-const STEPS = ["Session", "Date & time", "Extras", "Details", "Send request"];
+const STEPS = ["Session", "Date & time", "Extras", "Details", "Book"];
 
 interface BookingPanelProps {
   open: boolean;
@@ -171,7 +171,7 @@ export default function BookingPanel({ open, initialSessionId, onClose }: Bookin
         return;
       }
       setSendError(
-        "We couldn't send your request just now. Please try again, or email or WhatsApp us and we'll book you in.",
+        "We couldn't book that just now. Please try again, or email or WhatsApp us and we'll book you in.",
       );
     } finally {
       setProcessing(false);
@@ -215,19 +215,21 @@ export default function BookingPanel({ open, initialSessionId, onClose }: Bookin
       aria-modal="true"
       aria-label="Book a session"
       tabIndex={-1}
-      className="panel-enter fixed inset-0 z-[100] overflow-y-auto bg-background-50 outline-none"
+      className="panel-enter fixed inset-x-0 top-0 z-[100] flex h-[100dvh] flex-col bg-background-50 outline-none"
     >
-      <div className="min-h-full pb-28 lg:pb-0">
+      {/* Only this area scrolls; the total bar below stays put on phones */}
+      <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain">
+      <div className="min-h-full">
         {/* header */}
         <div className="sticky top-0 z-30 border-b border-white/[0.08] bg-background-50/95 backdrop-blur-xl">
           <div className="content-shell py-4">
             <div className="flex items-start justify-between gap-4">
               <div className="min-w-0">
                 <p className="text-[11px] uppercase tracking-[0.2em] text-primary-500">
-                  {done ? "Request sent" : `Step ${step} of 5`}
+                  {done ? "Booked" : `Step ${step} of 5`}
                 </p>
                 <h2 className="headline mt-1 truncate text-[clamp(1.1rem,2.4vw,1.5rem)] text-foreground-950">
-                  {done ? "Request received" : STEPS[step - 1]}
+                  {done ? "Booking confirmed" : STEPS[step - 1]}
                 </h2>
               </div>
               <button
@@ -327,10 +329,11 @@ export default function BookingPanel({ open, initialSessionId, onClose }: Bookin
           )}
         </div>
       </div>
+      </div>
 
       {/* phones: collapsible summary bar pinned to the bottom */}
       {!done && (
-        <div className="fixed inset-x-0 bottom-0 z-30 border-t border-white/[0.1] bg-background-50/95 backdrop-blur-xl lg:hidden">
+        <div className="relative z-30 shrink-0 border-t border-white/[0.1] bg-background-50 pb-[env(safe-area-inset-bottom)] lg:hidden">
           {summaryOpen && (
             <div className="content-shell max-h-[46vh] overflow-y-auto py-4">
               <BookingSummary draft={draft} />

@@ -13,7 +13,7 @@ export interface AdminSession {
   email: string;
 }
 
-export type BookingStatus = "requested" | "confirmed" | "cancelled" | "completed";
+export type BookingStatus = "requested" | "confirmed" | "cancelled" | "completed" | "no_show";
 export type BookingPayment = "on_site" | "paid_cash" | "paid_twint" | "admin_hold";
 
 export interface AdminBooking {
