@@ -157,6 +157,12 @@ export function isSlotTaken(iso: string, hour: number): boolean {
   return (takenByDay.get(iso) ?? []).some((b) => hour >= b.start && hour < b.start + b.hours);
 }
 
+/** True when every open hour of the day is booked or held by the team. */
+export function isDayFull(iso: string): boolean {
+  const hours = startTimes(iso, 1);
+  return hours.length > 0 && hours.every((hour) => isSlotTaken(iso, hour));
+}
+
 /** Start times that still leave room for the chosen session length. */
 export function startTimes(iso: string, hours: number): number[] {
   const day = OPEN_HOURS[weekdayOf(iso)];

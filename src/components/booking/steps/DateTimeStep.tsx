@@ -5,6 +5,7 @@ import {
   formatRange,
   fromISODate,
   isClosed,
+  isDayFull,
   isPast,
   isStartTaken,
   loadTakenSlots,
@@ -135,7 +136,7 @@ export default function DateTimeStep({ draft, update, errors }: StepProps) {
             ))}
             {cells.map((iso, i) => {
               if (!iso) return <span key={`pad-${i}`} />;
-              const disabled = isPast(iso) || isClosed(iso);
+              const disabled = isPast(iso) || isClosed(iso) || isDayFull(iso);
               const selected = draft.date === iso;
               return (
                 <button

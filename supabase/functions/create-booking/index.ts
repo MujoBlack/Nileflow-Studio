@@ -474,7 +474,7 @@ Deno.serve(async (req) => {
 
   const customerMail = await sendEmail(
     [email],
-    `Your session pass: ${session.name}, ${shortDay(day)} (${ref})`,
+    `Booking request received: ${session.name}, ${shortDay(day)} at ${hh(startHour)}`,
     ticketEmail({
       sessionId,
       ref,
