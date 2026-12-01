@@ -123,7 +123,7 @@ function Login({ onSignedIn }: { onSignedIn: (s: AdminSession) => void }) {
     <div className="min-h-screen bg-background-50 lg:grid lg:grid-cols-[minmax(0,1.1fr)_minmax(0,1fr)]">
       {/* studio photo */}
       <div className="relative h-[220px] overflow-hidden sm:h-[280px] lg:sticky lg:top-0 lg:h-screen">
-        <img src="/images/studio-main-1600.webp" alt="" className="absolute inset-0 h-full w-full object-cover" />
+        <img src="/images/guitar-1600.webp" alt="" className="absolute inset-0 h-full w-full object-cover object-[50%_45%]" />
         <div className="absolute inset-0 bg-gradient-to-t from-background-50 via-background-50/40 to-background-50/10 lg:bg-gradient-to-r lg:from-background-50/10 lg:via-background-50/30 lg:to-background-50" />
         <div className="absolute inset-x-0 top-0 z-10 flex items-center gap-2.5 p-5 lg:p-8">
           <img src="/favicon.svg" alt="" className="h-9 w-9 rounded-[10px]" />
