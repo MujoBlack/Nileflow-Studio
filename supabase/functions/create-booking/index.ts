@@ -76,6 +76,135 @@ async function sendEmail(to: string[], subject: string, html: string, replyTo?: 
   return { ok: res.ok, error: res.ok ? undefined : await res.text() };
 }
 
+// ---------- Customer email: "Your session pass" ticket ----------
+const SITE = "https://nileflowhouse.com";
+const ADDRESS = "Dolderstrasse 71, 8032 Zürich";
+const MAPS_URL = "https://www.google.com/maps/search/?api=1&query=" + encodeURIComponent(ADDRESS);
+
+function shortDay(iso: string) {
+  const [y, m, d] = iso.split("-").map(Number);
+  const dt = new Date(Date.UTC(y, m - 1, d, 12));
+  const wd = dt.toLocaleDateString("en-GB", { weekday: "short", timeZone: "UTC" });
+  const mo = dt.toLocaleDateString("en-GB", { month: "short", timeZone: "UTC" });
+  return `${wd} ${d} ${mo} ${y}`;
+}
+
+function calendarUrl(o: { ref: string; title: string; day: string; startHour: number; hours: number }) {
+  const ymd = o.day.replaceAll("-", "");
+  const t = (h: number) => `${ymd}T${String(h).padStart(2, "0")}0000`;
+  const p = new URLSearchParams({
+    action: "TEMPLATE",
+    text: `${o.title} at Nile Flow House`,
+    dates: `${t(o.startHour)}/${t(o.startHour + o.hours)}`,
+    ctz: "Europe/Zurich",
+    location: `Nile Flow House, ${ADDRESS}`,
+    details: `Booking reference ${o.ref}. The studio is in the attic: follow the path to the door and ring the bell. Pay at the studio, cash or TWINT.`,
+  });
+  return `https://calendar.google.com/calendar/render?${p.toString()}`;
+}
+
+function ticketEmail(o: {
+  ref: string; firstName: string; session: string; day: string; startHour: number; hours: number;
+  extras: string; total: number;
+}) {
+  const H = "font-family:'Phudu','Arial Black',Arial,Helvetica,sans-serif;font-weight:800;text-transform:uppercase;";
+  const B = "font-family:Inter,Helvetica,Arial,sans-serif;";
+  const label = `${B}margin:0;font-size:11px;letter-spacing:2px;text-transform:uppercase;color:#6b6b73;`;
+  const cell = (k: string, v: string, big = false) =>
+    `<td valign="top" width="50%" style="padding:0 12px 22px 0;"><p style="${label}">${k}</p><p style="margin:6px 0 0;${
+      big ? `${H}font-size:22px;line-height:1.15;` : `${B}font-size:15px;font-weight:600;line-height:1.4;`
+    }color:#0E0E10;">${v}</p></td>`;
+  const time = `${hh(o.startHour)} – ${hh(o.startHour + o.hours)}`;
+  const cal = calendarUrl({ ref: o.ref, title: o.session, day: o.day, startHour: o.startHour, hours: o.hours });
+  const bullet = (t: string) =>
+    `<tr><td valign="top" width="22" style="${B}padding:0 0 10px;color:#5EC4B6;font-size:14px;font-weight:700;">&rarr;</td><td style="${B}padding:0 0 10px;font-size:14px;line-height:1.5;color:#C9C9D0;">${t}</td></tr>`;
+
+  return `<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="color-scheme" content="dark light"><meta name="supported-color-schemes" content="dark light">
+<title>Your session pass ${esc(o.ref)}</title>
+<link href="https://fonts.googleapis.com/css2?family=Phudu:wght@700;800&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+  @media (max-width:620px){ .wrap{width:100%!important} .px{padding-left:20px!important;padding-right:20px!important} .h1{font-size:40px!important} .btn{display:block!important;width:100%!important;box-sizing:border-box!important;padding:0 0 10px!important} .big{font-size:24px!important} }
+  a{color:#5EC4B6}
+</style></head>
+<body style="margin:0;padding:0;background:#18181B;">
+<div style="display:none;max-height:0;overflow:hidden;opacity:0;">Your request ${esc(o.ref)} is in: ${esc(shortDay(o.day))}, ${time}. Pay at the studio, cash or TWINT.</div>
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" bgcolor="#18181B" style="background:#18181B;">
+<tr><td align="center" style="padding:32px 12px;">
+<table role="presentation" class="wrap" width="600" cellpadding="0" cellspacing="0" border="0" style="width:600px;max-width:600px;">
+
+  <tr><td align="center" style="padding:4px 0 28px;">
+    <table role="presentation" cellpadding="0" cellspacing="0" border="0"><tr>
+      <td style="padding-right:10px;"><img src="${SITE}/images/email-logo.png" width="28" height="28" alt="" style="display:block;border:0;"></td>
+      <td style="${H}font-weight:700;font-size:15px;letter-spacing:1px;color:#F4F4F6;">Nile Flow House</td>
+    </tr></table>
+  </td></tr>
+
+  <tr><td align="center" class="px" style="padding:0 20px;">
+    <h1 class="h1" style="margin:0;${H}font-size:50px;line-height:0.95;color:#F4F4F6;">Your session <span style="color:#5EC4B6;">pass</span></h1>
+    <p style="${B}margin:16px auto 0;max-width:440px;font-size:15px;line-height:1.6;color:#C9C9D0;">Hi ${esc(o.firstName)}, your request is in. We'll confirm by email, usually within a day. Keep this pass handy.</p>
+  </td></tr>
+
+  <tr><td style="padding-top:32px;">
+    <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" bgcolor="#F4F4F6" style="background:#F4F4F6;border-radius:16px;overflow:hidden;">
+      <tr><td style="padding:0;line-height:0;">
+        <img src="${SITE}/images/email-ticket.jpg" width="600" alt="The attic studio at Nile Flow House" style="display:block;width:100%;max-width:600px;height:auto;border:0;border-radius:16px 16px 0 0;">
+      </td></tr>
+      <tr><td class="px" style="padding:22px 28px 0;">
+        <span style="${B}display:inline-block;padding:6px 12px;border-radius:999px;background:#5EC4B6;color:#0E0E10;font-size:11px;font-weight:700;letter-spacing:2px;text-transform:uppercase;">${esc(o.session)}</span>
+      </td></tr>
+      <tr><td class="px" style="padding:22px 28px 0;">
+        <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0">
+          <tr>${cell("Day", esc(shortDay(o.day)), true)}${cell("Time", time, true)}</tr>
+          <tr>${cell("Extras", esc(o.extras))}${cell("Where", "Dolderstrasse 71, Zürich &middot; attic")}</tr>
+        </table>
+      </td></tr>
+      <tr><td style="padding:0 18px;"><div style="border-top:2px dashed #CFCFD4;height:0;line-height:0;font-size:0;">&nbsp;</div></td></tr>
+      <tr><td class="px" style="padding:22px 28px 26px;">
+        <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0"><tr>
+          <td valign="bottom"><p style="${label}">Reference</p><p class="big" style="margin:4px 0 0;${H}font-size:30px;letter-spacing:2px;color:#0E0E10;">${esc(o.ref)}</p></td>
+          <td valign="bottom" align="right"><p style="${label}">Pay at the studio</p><p class="big" style="margin:4px 0 0;${H}font-size:30px;color:#0E0E10;">CHF ${o.total}</p><p style="${B}margin:2px 0 0;font-size:12px;color:#6b6b73;">Cash or TWINT</p></td>
+        </tr></table>
+      </td></tr>
+    </table>
+  </td></tr>
+
+  <tr><td style="padding-top:22px;">
+    <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0"><tr>
+      <td class="btn" width="50%" style="padding-right:6px;"><a href="${esc(cal)}" style="${B}display:block;text-align:center;padding:15px 0;border-radius:999px;background:#5EC4B6;color:#0E0E10;text-decoration:none;font-weight:700;font-size:13px;letter-spacing:1.5px;text-transform:uppercase;">Add to calendar</a></td>
+      <td class="btn" width="50%" style="padding-left:6px;"><a href="${MAPS_URL}" style="${B}display:block;text-align:center;padding:14px 0;border-radius:999px;border:1px solid #3a3a40;color:#F4F4F6;text-decoration:none;font-weight:700;font-size:13px;letter-spacing:1.5px;text-transform:uppercase;">Get directions</a></td>
+    </tr></table>
+  </td></tr>
+
+  <tr><td style="padding-top:36px;">
+    <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="border:1px solid #2c2c31;border-radius:16px;">
+      <tr><td class="px" style="padding:24px 28px 16px;">
+        <p style="margin:0 0 14px;${H}font-weight:700;font-size:17px;letter-spacing:1px;color:#F4F4F6;">On the day</p>
+        <table role="presentation" cellpadding="0" cellspacing="0" border="0">
+          ${bullet("Bring your lyrics, 2&ndash;3 reference tracks and any instrument you play.")}
+          ${bullet("Follow the path to the attic door and ring the bell.")}
+          ${bullet("You pay after your session, in cash or by TWINT. Nothing is charged online.")}
+        </table>
+      </td></tr>
+    </table>
+  </td></tr>
+
+  <tr><td align="center" class="px" style="padding:26px 20px 0;${B}font-size:13px;line-height:1.6;color:#A8A8B0;">
+    Need to change something? Just reply to this email. Moving or cancelling is free up to 48 hours before your start time.
+  </td></tr>
+  <tr><td align="center" style="padding:26px 20px 8px;${B}font-size:12px;line-height:1.7;color:#8b8b93;">
+    Nile Flow House &middot; Recording studio &middot; Zurich<br>
+    <a href="${SITE}" style="color:#5EC4B6;text-decoration:none;">nileflowhouse.com</a> &middot;
+    <a href="https://instagram.com/nileflowhouse" style="color:#5EC4B6;text-decoration:none;">Instagram</a> &middot;
+    <a href="https://wa.me/41795137064" style="color:#5EC4B6;text-decoration:none;">WhatsApp</a>
+  </td></tr>
+
+</table>
+</td></tr></table>
+</body></html>`;
+}
+
 Deno.serve(async (req) => {
   if (req.method === "OPTIONS") return new Response("ok", { headers: cors });
   if (req.method !== "POST") return json({ error: "Method not allowed" }, 405);
@@ -195,15 +324,17 @@ Deno.serve(async (req) => {
 
   const customerMail = await sendEmail(
     [email],
-    `We've got your booking request (${ref})`,
-    `<div style="font:14px Arial,sans-serif;max-width:560px">
-      <p>Hi ${esc(name)},</p>
-      <p>Thanks for booking with Nile Flow House. We've got your request and will confirm your slot shortly.</p>
-      ${table}
-      <p>Nothing is paid online. You pay at the studio after your session, in cash or by TWINT.</p>
-      <p>Need to change something? Just reply to this email. Cancelling is free up to 48 hours before your start time.</p>
-      <p>Nile Flow House</p>
-    </div>`,
+    `Your session pass: ${session.name}, ${shortDay(day)} (${ref})`,
+    ticketEmail({
+      ref,
+      firstName: name.split(/\s+/)[0],
+      session: session.name,
+      day,
+      startHour,
+      hours,
+      extras: extras.map((id) => EXTRAS[id].name).join(", ") || "None",
+      total,
+    }),
     notify[0],
   );
   if (!customerMail.ok) console.error("customer email failed", customerMail.error);
