@@ -103,8 +103,20 @@ function calendarUrl(o: { ref: string; title: string; day: string; startHour: nu
   return `https://calendar.google.com/calendar/render?${p.toString()}`;
 }
 
+const BRING: Record<string, string> = {
+  recording: "Bring your lyrics, 2&ndash;3 reference tracks and any instrument you play.",
+  podcast: "Bring your notes or script, and send your guests the address so they arrive on time.",
+  "dry-hire": "Bring your project files on a drive and anything you want to plug in.",
+};
+
+const EMAIL_PHOTOS: Record<string, { src: string; alt: string }> = {
+  recording: { src: "email-recording.jpg", alt: "The attic studio at Nile Flow House" },
+  podcast: { src: "email-podcast.jpg", alt: "The podcast lounge with microphones and sofa" },
+  "dry-hire": { src: "email-dry-hire.jpg", alt: "The producer desk in the attic studio" },
+};
+
 function ticketEmail(o: {
-  ref: string; firstName: string; session: string; day: string; startHour: number; hours: number;
+  sessionId: string; ref: string; firstName: string; session: string; day: string; startHour: number; hours: number;
   extras: string; total: number;
 }) {
   const H = "font-family:'Phudu','Arial Black',Arial,Helvetica,sans-serif;font-weight:800;text-transform:uppercase;";
@@ -114,6 +126,7 @@ function ticketEmail(o: {
     `<td valign="top" width="50%" style="padding:0 12px 22px 0;"><p style="${label}">${k}</p><p style="margin:6px 0 0;${
       big ? `${H}font-size:22px;line-height:1.15;` : `${B}font-size:15px;font-weight:600;line-height:1.4;`
     }color:#0E0E10;">${v}</p></td>`;
+  const photo = EMAIL_PHOTOS[o.sessionId] ?? EMAIL_PHOTOS.recording;
   const time = `${hh(o.startHour)} – ${hh(o.startHour + o.hours)}`;
   const cal = calendarUrl({ ref: o.ref, title: o.session, day: o.day, startHour: o.startHour, hours: o.hours });
   const bullet = (t: string) =>
@@ -149,7 +162,7 @@ function ticketEmail(o: {
   <tr><td style="padding-top:32px;">
     <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" bgcolor="#F4F4F6" style="background:#F4F4F6;border-radius:16px;overflow:hidden;">
       <tr><td style="padding:0;line-height:0;">
-        <img src="${SITE}/images/email-ticket.jpg" width="600" alt="The attic studio at Nile Flow House" style="display:block;width:100%;max-width:600px;height:auto;border:0;border-radius:16px 16px 0 0;">
+        <img src="${SITE}/images/${photo.src}" width="600" alt="${photo.alt}" style="display:block;width:100%;max-width:600px;height:auto;border:0;border-radius:16px 16px 0 0;">
       </td></tr>
       <tr><td class="px" style="padding:22px 28px 0;">
         <span style="${B}display:inline-block;padding:6px 12px;border-radius:999px;background:#5EC4B6;color:#0E0E10;font-size:11px;font-weight:700;letter-spacing:2px;text-transform:uppercase;">${esc(o.session)}</span>
@@ -160,7 +173,13 @@ function ticketEmail(o: {
           <tr>${cell("Extras", esc(o.extras))}${cell("Where", "Dolderstrasse 71, Zürich &middot; attic")}</tr>
         </table>
       </td></tr>
-      <tr><td style="padding:0 18px;"><div style="border-top:2px dashed #CFCFD4;height:0;line-height:0;font-size:0;">&nbsp;</div></td></tr>
+      <tr><td style="padding:0;">
+        <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0"><tr>
+          <td width="14" style="width:14px;line-height:0;font-size:0;"><img src="${SITE}/images/email-notch-left.png" width="14" height="28" alt="" style="display:block;border:0;"></td>
+          <td style="padding:0 8px;"><div style="border-top:2px dashed #CFCFD4;height:0;line-height:0;font-size:0;">&nbsp;</div></td>
+          <td width="14" style="width:14px;line-height:0;font-size:0;"><img src="${SITE}/images/email-notch-right.png" width="14" height="28" alt="" style="display:block;border:0;"></td>
+        </tr></table>
+      </td></tr>
       <tr><td class="px" style="padding:22px 28px 26px;">
         <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0"><tr>
           <td valign="bottom"><p style="${label}">Reference</p><p class="big" style="margin:4px 0 0;${H}font-size:30px;letter-spacing:2px;color:#0E0E10;">${esc(o.ref)}</p></td>
@@ -182,7 +201,7 @@ function ticketEmail(o: {
       <tr><td class="px" style="padding:24px 28px 16px;">
         <p style="margin:0 0 14px;${H}font-weight:700;font-size:17px;letter-spacing:1px;color:#F4F4F6;">On the day</p>
         <table role="presentation" cellpadding="0" cellspacing="0" border="0">
-          ${bullet("Bring your lyrics, 2&ndash;3 reference tracks and any instrument you play.")}
+          ${bullet(BRING[o.sessionId] ?? BRING.recording)}
           ${bullet("Follow the path to the attic door and ring the bell.")}
           ${bullet("You pay after your session, in cash or by TWINT. Nothing is charged online.")}
         </table>
@@ -326,6 +345,7 @@ Deno.serve(async (req) => {
     [email],
     `Your session pass: ${session.name}, ${shortDay(day)} (${ref})`,
     ticketEmail({
+      sessionId,
       ref,
       firstName: name.split(/\s+/)[0],
       session: session.name,
