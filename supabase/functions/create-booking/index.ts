@@ -329,7 +329,7 @@ Deno.serve(async (req) => {
     .map(([k, v]) => `<tr><td style="color:#666">${esc(k)}</td><td><b>${esc(v)}</b></td></tr>`)
     .join("")}</table>`;
 
-  const notify = (Deno.env.get("NOTIFY_EMAIL") || "bookingsslfiq@gmail.com")
+  const notify = (Deno.env.get("NOTIFY_EMAIL") || "bookings@nileflowhouse.com,bookingsslfiq@gmail.com")
     .split(",")
     .map((s) => s.trim())
     .filter(Boolean);
