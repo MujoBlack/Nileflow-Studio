@@ -13,25 +13,30 @@ export interface TeamMember {
 export const team: TeamMember[] = [
   {
     id: "tom",
-    name: "Tom Luska (TJ)",
+    name: "Tee J",
     role: "Founder · Producer & Mix Engineer",
-    bio: "Twelve years behind the desk, from hip-hop to indie folk.",
+    bio: "The mind behind the Nile Flow House sound: he builds the beat, produces the vocal and mixes every record until it hits.",
     asset: "team",
     icon: "ri-user-star-line",
     links: [
-      { label: "Spotify", href: "https://open.spotify.com/" },
-      { label: "Instagram", href: "https://instagram.com/" },
+      { label: "Spotify", href: "https://open.spotify.com/artist/2KC4q2DkXcvCtx4jMEuck8" },
+      { label: "Instagram", href: "https://www.instagram.com/tee.j.beatz/" },
+      { label: "YouTube", href: "https://www.youtube.com/@tee_j_beatz" },
     ],
     group: "core",
   },
   {
     id: "elena",
-    name: "Jenva Music",
-    role: "Founder · Singer & Songwriter",
-    bio: "Writes the hook first, then builds the song around the voice.",
+    name: "Jenva Eyo",
+    role: "Founder · Dancehall & Afrobeat Artist",
+    bio: "A celebrated dancehall and Afrobeat voice in Uganda and Switzerland, with shows in more than 11 cities around the world.",
     asset: "teamJenva",
     icon: "ri-user-voice-line",
-    links: [{ label: "Instagram", href: "https://instagram.com/" }],
+    links: [
+      { label: "Spotify", href: "https://open.spotify.com/artist/1pWcaVS7oJ3XLjKMk3dm11" },
+      { label: "Instagram", href: "https://www.instagram.com/jenvaa_/" },
+      { label: "YouTube", href: "https://www.youtube.com/@JenvaEyo" },
+    ],
     group: "core",
   },
   {

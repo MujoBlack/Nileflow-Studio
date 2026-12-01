@@ -25,8 +25,8 @@ export default function TeamSection() {
           {core.map((member, i) => {
             const image = member.asset ? imageByKey[member.asset] : null;
             return (
-              <Reveal key={member.id} delay={i * 70}>
-                <div className="overflow-hidden rounded-card border border-white/[0.08] bg-background-100">
+              <Reveal key={member.id} delay={i * 70} className="h-full">
+                <div className="flex h-full flex-col overflow-hidden rounded-card border border-white/[0.08] bg-background-100">
                   <div className="photo-tone relative aspect-[4/5] w-full">
                     {image ? (
                       <img
@@ -46,14 +46,29 @@ export default function TeamSection() {
                       </div>
                     )}
                   </div>
-                  <div className="p-5">
+                  <div className="flex flex-1 flex-col p-5">
                     <h3 className="headline text-[1.05rem] leading-[1.05] text-foreground-950">
                       {member.name}
                     </h3>
                     <p className="mt-1.5 text-[11px] uppercase tracking-[0.14em] text-primary-500">
                       {member.role}
                     </p>
-                    <p className="mt-3 text-sm leading-relaxed text-foreground-700">{member.bio}</p>
+                    <p className="mt-3 flex-1 text-sm leading-relaxed text-foreground-700">{member.bio}</p>
+                    {member.links.length > 0 && (
+                      <div className="mt-5 flex gap-2">
+                        {member.links.map((link) => (
+                          <a
+                            key={link.label}
+                            href={link.href}
+                            target="_blank"
+                            rel="noreferrer"
+                            className="inline-flex flex-1 items-center justify-center rounded-pill border border-white/[0.12] px-2 py-3 text-[10.5px] uppercase tracking-[0.12em] text-foreground-800 transition-colors hover:border-primary-500/60 hover:text-primary-500"
+                          >
+                            {link.label}
+                          </a>
+                        ))}
+                      </div>
+                    )}
                   </div>
                 </div>
               </Reveal>
@@ -61,7 +76,7 @@ export default function TeamSection() {
           })}
 
           {/* always-open third slot: invite collaborators */}
-          <Reveal delay={core.length * 70}>
+          <Reveal delay={core.length * 70} className="h-full">
             <div className="flex h-full flex-col overflow-hidden rounded-card border border-white/[0.08] bg-background-100">
               <div className="relative flex aspect-[4/5] w-full items-center justify-center bg-background-200">
                 <span

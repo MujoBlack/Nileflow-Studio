@@ -9,6 +9,7 @@
 // SUPABASE_URL and SUPABASE_SERVICE_ROLE_KEY are provided automatically.
 
 import { createClient } from "npm:@supabase/supabase-js@2.45.4";
+import opentype from "npm:opentype.js@1.3.4";
 
 // Keep in sync with src/mocks/sessions.ts and src/lib/booking.ts
 const SESSIONS: Record<string, { name: string; rate: number }> = {
@@ -79,6 +80,7 @@ async function sendEmail(to: string[], subject: string, html: string, replyTo?: 
 
 // ---------- Customer email: "Your session pass" ticket ----------
 const SITE = "https://nileflowhouse.com";
+const TEXT_IMG = `${Deno.env.get("SUPABASE_URL") ?? "https://njlyuipjthihargeiqei.supabase.co"}/functions/v1/email-text`;
 const ADDRESS = "Dolderstrasse 71, 8032 Zürich";
 const MAPS_URL = "https://www.google.com/maps/search/?api=1&query=" + encodeURIComponent(ADDRESS);
 
@@ -116,17 +118,57 @@ const EMAIL_PHOTOS: Record<string, { src: string; alt: string }> = {
   "dry-hire": { src: "email-dry-hire.jpg", alt: "The producer desk in the attic studio" },
 };
 
+// Bold Phudu text as images (drawn by the email-text function) so the ticket looks
+// the same in Gmail and Outlook, which ignore web fonts. The font is only loaded
+// here to measure each image's width; if it can't load, the email uses plain text.
+const PHUDU_URL = "https://fonts.gstatic.com/s/phudu/v6/0FlJVPSHk0ya-7OUeO_U-Lwm7PkKNWvUSw.ttf";
+let phudu: Promise<opentype.Font | null> | null = null;
+function loadPhudu() {
+  phudu ??= fetch(PHUDU_URL)
+    .then((r) => (r.ok ? r.arrayBuffer() : Promise.reject(r.status)))
+    .then((b) => opentype.parse(b))
+    .catch((e) => {
+      console.error("Phudu font load failed", e);
+      phudu = null;
+      return null;
+    });
+  return phudu;
+}
+
+/** Same layout maths as supabase/functions/email-text. */
+function measureText(font: opentype.Font, text: string, size: number, ls: number) {
+  const k = size / font.unitsPerEm;
+  const glyphs = font.stringToGlyphs(text);
+  let x = 0;
+  glyphs.forEach((g, i) => {
+    x += (g.advanceWidth ?? 0) * k;
+    if (i < glyphs.length - 1) x += font.getKerningValue(g, glyphs[i + 1]) * k + ls;
+  });
+  const capH = ((font.tables.os2?.sCapHeight as number) || font.ascender * 0.7) * k;
+  return { width: Math.ceil(x) + 2, height: Math.ceil(capH) + 4 };
+}
+
 function ticketEmail(o: {
   sessionId: string; ref: string; firstName: string; session: string; day: string; startHour: number; hours: number;
-  extras: string; total: number;
+  extras: string; total: number; font?: opentype.Font | null;
 }) {
-  const H = "font-family:'Phudu','Arial Black',Arial,Helvetica,sans-serif;font-weight:800;text-transform:uppercase;";
+  // Big text is drawn as Phudu images (see bold()); this Impact stack is the fallback when images are off.
+  const H = "font-family:'Phudu',Impact,Haettenschweiler,'Arial Narrow Bold','Arial Black',sans-serif;font-weight:800;text-transform:uppercase;";
   const B = "font-family:Inter,Helvetica,Arial,sans-serif;";
   const label = `${B}margin:0;font-size:11px;letter-spacing:2px;text-transform:uppercase;color:#6b6b73;`;
+  // Text drawn as a Phudu image, with the same text (Impact stack) as alt text when images are off.
+  const bold = (text: string, size: number, ls = 0, c = "0E0E10", b = "F4F4F6") => {
+    const t = text.toUpperCase();
+    const fallback = `<span style="${H}font-size:${size}px;line-height:1.15;letter-spacing:${ls}px;color:#${c};">${esc(t)}</span>`;
+    if (!o.font) return fallback;
+    const { width, height } = measureText(o.font, t, size, ls);
+    const q = new URLSearchParams({ t, s: String(size), ls: String(ls), c, b });
+    return `<img src="${TEXT_IMG}?${q.toString().replace(/\+/g, "%20")}" width="${width}" height="${height}" alt="${esc(t)}" style="display:inline-block;border:0;width:${width}px;height:${height}px;vertical-align:bottom;${H}font-size:${size}px;color:#${c};">`;
+  };
   const cell = (k: string, v: string, big = false) =>
-    `<td valign="top" width="50%" style="padding:0 12px 22px 0;"><p style="${label}">${k}</p><p style="margin:6px 0 0;${
-      big ? `${H}font-size:22px;line-height:1.15;` : `${B}font-size:15px;font-weight:600;line-height:1.4;`
-    }color:#0E0E10;">${v}</p></td>`;
+    `<td valign="top" width="50%" style="padding:0 12px 22px 0;"><p style="${label}">${k}</p><p style="margin:${big ? 8 : 6}px 0 0;${
+      big ? "line-height:0;" : `${B}font-size:15px;font-weight:600;line-height:1.4;color:#0E0E10;`
+    }">${big ? bold(v, 22) : v}</p></td>`;
   const photo = EMAIL_PHOTOS[o.sessionId] ?? EMAIL_PHOTOS.recording;
   const time = `${hh(o.startHour)} – ${hh(o.startHour + o.hours)}`;
   const cal = calendarUrl({ ref: o.ref, title: o.session, day: o.day, startHour: o.startHour, hours: o.hours });
@@ -148,15 +190,12 @@ function ticketEmail(o: {
 <tr><td align="center" style="padding:32px 12px;">
 <table role="presentation" class="wrap" width="600" cellpadding="0" cellspacing="0" border="0" style="width:600px;max-width:600px;">
 
-  <tr><td align="center" style="padding:4px 0 28px;">
-    <table role="presentation" cellpadding="0" cellspacing="0" border="0"><tr>
-      <td style="padding-right:10px;"><img src="${SITE}/images/email-logo.png" width="28" height="28" alt="" style="display:block;border:0;"></td>
-      <td style="${H}font-weight:700;font-size:15px;letter-spacing:1px;color:#F4F4F6;">Nile Flow House</td>
-    </tr></table>
+  <tr><td align="center" style="padding:4px 0 26px;">
+    <img src="${SITE}/images/email-brand.png" width="220" height="36" alt="Nile Flow House" style="display:block;border:0;width:220px;height:36px;">
   </td></tr>
 
   <tr><td align="center" class="px" style="padding:0 20px;">
-    <h1 class="h1" style="margin:0;${H}font-size:50px;line-height:0.95;color:#F4F4F6;">Your session <span style="color:#5EC4B6;">pass</span></h1>
+    <h1 style="margin:0;font-size:0;line-height:0;"><img src="${SITE}/images/email-headline.png" width="600" alt="Your session pass" style="display:block;margin:0 auto;border:0;width:100%;max-width:600px;height:auto;color:#F4F4F6;font:800 40px Impact,'Arial Black',sans-serif;text-transform:uppercase;"></h1>
     <p style="${B}margin:16px auto 0;max-width:440px;font-size:15px;line-height:1.6;color:#C9C9D0;">Hi ${esc(o.firstName)}, your request is in. We'll confirm by email, usually within a day. Keep this pass handy.</p>
   </td></tr>
 
@@ -170,7 +209,7 @@ function ticketEmail(o: {
       </td></tr>
       <tr><td class="px" style="padding:22px 28px 0;">
         <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0">
-          <tr>${cell("Day", esc(shortDay(o.day)), true)}${cell("Time", time, true)}</tr>
+          <tr>${cell("Day", shortDay(o.day), true)}${cell("Time", time, true)}</tr>
           <tr>${cell("Extras", esc(o.extras))}${cell("Where", "Dolderstrasse 71, Zürich &middot; attic")}</tr>
         </table>
       </td></tr>
@@ -183,8 +222,8 @@ function ticketEmail(o: {
       </td></tr>
       <tr><td class="px" style="padding:22px 28px 26px;">
         <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0"><tr>
-          <td valign="bottom"><p style="${label}">Reference</p><p class="big" style="margin:4px 0 0;${H}font-size:30px;letter-spacing:2px;color:#0E0E10;">${esc(o.ref)}</p></td>
-          <td valign="bottom" align="right"><p style="${label}">Pay at the studio</p><p class="big" style="margin:4px 0 0;${H}font-size:30px;color:#0E0E10;">CHF ${o.total}</p><p style="${B}margin:2px 0 0;font-size:12px;color:#6b6b73;">Cash or TWINT</p></td>
+          <td valign="bottom"><p style="${label}">Reference</p><p style="margin:8px 0 0;line-height:0;">${bold(o.ref, 30, 2)}</p></td>
+          <td valign="bottom" align="right"><p style="${label}">Pay at the studio</p><p style="margin:8px 0 0;line-height:0;">${bold(`CHF ${o.total}`, 30)}</p><p style="${B}margin:2px 0 0;font-size:12px;color:#6b6b73;">Cash or TWINT</p></td>
         </tr></table>
       </td></tr>
     </table>
@@ -200,7 +239,7 @@ function ticketEmail(o: {
   <tr><td style="padding-top:36px;">
     <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="border:1px solid #2c2c31;border-radius:16px;">
       <tr><td class="px" style="padding:24px 28px 16px;">
-        <p style="margin:0 0 14px;${H}font-weight:700;font-size:17px;letter-spacing:1px;color:#F4F4F6;">On the day</p>
+        <p style="margin:0 0 16px;line-height:0;">${bold("On the day", 18, 1, "F4F4F6", "18181B")}</p>
         <table role="presentation" cellpadding="0" cellspacing="0" border="0">
           ${bullet(BRING[o.sessionId] ?? BRING.recording)}
           ${bullet("Follow the path to the attic door and ring the bell.")}
@@ -355,6 +394,7 @@ Deno.serve(async (req) => {
       hours,
       extras: extras.map((id) => EXTRAS[id].name).join(", ") || "None",
       total,
+      font: await loadPhudu(),
     }),
     Deno.env.get("REPLY_TO_EMAIL") || "bookings@nileflowhouse.com",
   );
