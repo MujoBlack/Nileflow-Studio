@@ -120,7 +120,8 @@ function ticketEmail(o: {
   sessionId: string; ref: string; firstName: string; session: string; day: string; startHour: number; hours: number;
   extras: string; total: number;
 }) {
-  const H = "font-family:'Phudu','Arial Black',Arial,Helvetica,sans-serif;font-weight:800;text-transform:uppercase;";
+  // Phudu shows in Apple Mail; Gmail/Outlook fall back to Impact, the closest condensed bold most devices have.
+  const H = "font-family:'Phudu',Impact,Haettenschweiler,'Arial Narrow Bold','Arial Black',sans-serif;font-weight:800;text-transform:uppercase;";
   const B = "font-family:Inter,Helvetica,Arial,sans-serif;";
   const label = `${B}margin:0;font-size:11px;letter-spacing:2px;text-transform:uppercase;color:#6b6b73;`;
   const cell = (k: string, v: string, big = false) =>
@@ -148,15 +149,12 @@ function ticketEmail(o: {
 <tr><td align="center" style="padding:32px 12px;">
 <table role="presentation" class="wrap" width="600" cellpadding="0" cellspacing="0" border="0" style="width:600px;max-width:600px;">
 
-  <tr><td align="center" style="padding:4px 0 28px;">
-    <table role="presentation" cellpadding="0" cellspacing="0" border="0"><tr>
-      <td style="padding-right:10px;"><img src="${SITE}/images/email-logo.png" width="28" height="28" alt="" style="display:block;border:0;"></td>
-      <td style="${H}font-weight:700;font-size:15px;letter-spacing:1px;color:#F4F4F6;">Nile Flow House</td>
-    </tr></table>
+  <tr><td align="center" style="padding:4px 0 26px;">
+    <img src="${SITE}/images/email-brand.png" width="220" height="36" alt="Nile Flow House" style="display:block;border:0;width:220px;height:36px;">
   </td></tr>
 
   <tr><td align="center" class="px" style="padding:0 20px;">
-    <h1 class="h1" style="margin:0;${H}font-size:50px;line-height:0.95;color:#F4F4F6;">Your session <span style="color:#5EC4B6;">pass</span></h1>
+    <h1 style="margin:0;font-size:0;line-height:0;"><img src="${SITE}/images/email-headline.png" width="600" alt="Your session pass" style="display:block;margin:0 auto;border:0;width:100%;max-width:600px;height:auto;color:#F4F4F6;font:800 40px Impact,'Arial Black',sans-serif;text-transform:uppercase;"></h1>
     <p style="${B}margin:16px auto 0;max-width:440px;font-size:15px;line-height:1.6;color:#C9C9D0;">Hi ${esc(o.firstName)}, your request is in. We'll confirm by email, usually within a day. Keep this pass handy.</p>
   </td></tr>
 
