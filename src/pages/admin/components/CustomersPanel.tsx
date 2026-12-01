@@ -13,6 +13,7 @@ interface Customer {
   spent: number;
   last: string;
   cancelled: number;
+  noShows: number;
 }
 
 export default function CustomersPanel({ bookings, blocked, onBlock, onUnblock }: {
@@ -32,8 +33,9 @@ export default function CustomersPanel({ bookings, blocked, onBlock, onUnblock }
     for (const b of bookings) {
       if (isHold(b)) continue;
       const key = b.email.toLowerCase();
-      const c = map.get(key) ?? { key, name: b.name, email: b.email, phone: b.phone, sessions: 0, spent: 0, last: b.day, cancelled: 0 };
+      const c = map.get(key) ?? { key, name: b.name, email: b.email, phone: b.phone, sessions: 0, spent: 0, last: b.day, cancelled: 0, noShows: 0 };
       if (b.status === "cancelled") c.cancelled += 1;
+      else if (b.status === "no_show") c.noShows += 1;
       else c.sessions += 1;
       if (isPaid(b)) c.spent += b.total_chf;
       if (b.day > c.last) { c.last = b.day; c.name = b.name; c.phone = b.phone || c.phone; }
@@ -42,8 +44,9 @@ export default function CustomersPanel({ bookings, blocked, onBlock, onUnblock }
     return [...map.values()].sort((a, b) => b.last.localeCompare(a.last));
   }, [bookings]);
 
-  const isBlocked = (c: Customer) =>
-    blocked.some((x) => (x.email && x.email.toLowerCase() === c.key) || (x.phone && c.phone && x.phone.replace(/\D/g, "") === c.phone.replace(/\D/g, "")));
+  const banOf = (c: Customer) =>
+    blocked.find((x) => (x.email && x.email.toLowerCase() === c.key) || (x.phone && c.phone && x.phone.replace(/\D/g, "") === c.phone.replace(/\D/g, "")));
+  const isBlocked = (c: Customer) => Boolean(banOf(c));
   const term = q.trim().toLowerCase();
   const shown = term ? customers.filter((c) => [c.name, c.email, c.phone].some((v) => v.toLowerCase().includes(term))) : customers;
 
@@ -76,15 +79,27 @@ export default function CustomersPanel({ bookings, blocked, onBlock, onUnblock }
             <ul className="space-y-2.5">
               {shown.map((c) => (
                 <li key={c.key} className="rounded-card border border-white/[0.08] bg-background-100 p-4">
-                  <div className="flex flex-wrap items-start justify-between gap-3">
+                  <div className="flex items-start justify-between gap-3">
                     <div className="min-w-0">
-                      <p className="text-[14px] font-medium text-foreground-950">{c.name} {isBlocked(c) && <Pill tone="red">Banned</Pill>}</p>
+                      <p className="flex flex-wrap items-center gap-2 text-[14px] font-medium text-foreground-950">
+                        {c.name}
+                        {isBlocked(c) && <Pill tone="red">Banned</Pill>}
+                        {!isBlocked(c) && c.sessions >= 3 && <Pill tone="teal">Regular</Pill>}
+                        {c.noShows > 0 && <Pill tone="amber">{c.noShows} no-show{c.noShows === 1 ? "" : "s"}</Pill>}
+                      </p>
                       <p className="mt-0.5 truncate text-[12px] text-foreground-600">{c.email}{c.phone && ` · ${c.phone}`}</p>
+                      <p className="mt-0.5 text-[12px] text-foreground-600">
+                        {c.sessions} booking{c.sessions === 1 ? "" : "s"} · {chf(c.spent)} paid · last {prettyDay(c.last, false)}{c.cancelled > 0 && ` · ${c.cancelled} cancelled`}
+                      </p>
+                      {banOf(c)?.reason && <p className="mt-1 text-[12px] italic text-rose-300/80">{banOf(c)?.reason}</p>}
                     </div>
-                    <div className="text-right text-[12px] text-foreground-600">
-                      <p><span className="font-display text-[14px] text-foreground-950">{c.sessions}</span> session{c.sessions === 1 ? "" : "s"} · {chf(c.spent)} paid</p>
-                      <p className="mt-0.5">Last {prettyDay(c.last, false)}{c.cancelled > 0 && ` · ${c.cancelled} cancelled`}</p>
-                    </div>
+                    {isBlocked(c) ? (
+                      <button type="button" onClick={() => { const x = banOf(c); if (x) onUnblock(x.id); }} className={`${ghostButton} shrink-0`}>Lift ban</button>
+                    ) : banning?.key !== c.key && (
+                      <button type="button" onClick={() => setBanning(c)} className={`${ghostButton} shrink-0 hover:border-rose-400/60 hover:text-rose-300`}>
+                        <Icon name="ri-forbid-line" className="text-xs" />Ban
+                      </button>
+                    )}
                   </div>
                   {banning?.key === c.key ? (
                     <div className="mt-3 flex flex-wrap items-center gap-2 border-t border-white/[0.06] pt-3">
@@ -96,9 +111,6 @@ export default function CustomersPanel({ bookings, blocked, onBlock, onUnblock }
                     <div className="mt-3 flex flex-wrap gap-2 border-t border-white/[0.06] pt-3">
                       <a href={`mailto:${c.email}`} className={ghostButton}>Email</a>
                       {c.phone && <a href={`https://wa.me/${c.phone.replace(/\D/g, "")}`} target="_blank" rel="noreferrer" className={ghostButton}>WhatsApp</a>}
-                      {!isBlocked(c) && (
-                        <button type="button" onClick={() => setBanning(c)} className={`${ghostButton} hover:border-rose-400/60 hover:text-rose-300`}>Ban from booking</button>
-                      )}
                     </div>
                   )}
                 </li>
@@ -109,7 +121,7 @@ export default function CustomersPanel({ bookings, blocked, onBlock, onUnblock }
       </div>
 
       <div className="space-y-4">
-        <Card title="Banned">
+        <Card title={`Banned (${blocked.length})`}>
           {blocked.length === 0 ? (
             <p className="text-[13px] text-foreground-600">Nobody is banned.</p>
           ) : (
@@ -122,7 +134,7 @@ export default function CustomersPanel({ bookings, blocked, onBlock, onUnblock }
                     {b.reason && <p className="text-foreground-600">{b.reason}</p>}
                     <p className="text-[11px] text-foreground-500">by {b.blocked_by || "team"}</p>
                   </div>
-                  <button type="button" onClick={() => onUnblock(b.id)} className={ghostButton}>Unban</button>
+                  <button type="button" onClick={() => onUnblock(b.id)} className={ghostButton}>Lift ban</button>
                 </li>
               ))}
             </ul>
@@ -142,7 +154,9 @@ export default function CustomersPanel({ bookings, blocked, onBlock, onUnblock }
             {error && <p className="text-[12.5px] text-rose-400">{error}</p>}
             <button type="submit" className={primaryButton}>Ban</button>
           </form>
-          <p className="mt-3 text-[11.5px] leading-relaxed text-foreground-500">Banned emails and phone numbers can't book or send quote requests on the site. They see a message asking them to call.</p>
+        </Card>
+        <Card title="How a ban works">
+          <p className="text-[12.5px] leading-relaxed text-foreground-700">The email and phone number can't book or send quote requests on the site. They see a polite message asking them to call the studio. You can ban someone here or straight from one of their bookings.</p>
         </Card>
       </div>
     </div>

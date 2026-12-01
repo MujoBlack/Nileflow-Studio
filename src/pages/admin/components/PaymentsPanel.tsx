@@ -1,6 +1,6 @@
 import { useState } from "react";
 import type { AdminBooking } from "@/lib/adminApi";
-import { Card, Empty, Stat, chf, ghostButton, isHold, isPaid, prettyDay, range, todayZurich } from "@/pages/admin/components/ui";
+import { Card, Empty, Stat, chf, countsForMoney, ghostButton, hasEnded, isPaid, prettyDay, range, todayZurich } from "@/pages/admin/components/ui";
 
 export default function PaymentsPanel({ bookings, onPaid }: {
   bookings: AdminBooking[];
@@ -8,13 +8,16 @@ export default function PaymentsPanel({ bookings, onPaid }: {
 }) {
   const today = todayZurich();
   const [month, setMonth] = useState(today.slice(0, 7));
-  const customer = bookings.filter((b) => !isHold(b) && b.status !== "cancelled");
+  const customer = bookings.filter(countsForMoney);
+  const sum = (list: AdminBooking[]) => list.reduce((s, b) => s + b.total_chf, 0);
   const inMonth = customer.filter((b) => b.day.startsWith(month));
   const paid = inMonth.filter(isPaid);
-  const cash = paid.filter((b) => b.payment === "paid_cash").reduce((s, b) => s + b.total_chf, 0);
-  const twint = paid.filter((b) => b.payment === "paid_twint").reduce((s, b) => s + b.total_chf, 0);
-  const owed = customer.filter((b) => b.day <= today && b.payment === "on_site").sort((a, b) => a.day.localeCompare(b.day));
-  const expected = customer.filter((b) => b.day > today && b.payment === "on_site").reduce((s, b) => s + b.total_chf, 0);
+  const cash = sum(paid.filter((b) => b.payment === "paid_cash"));
+  const twint = sum(paid.filter((b) => b.payment === "paid_twint"));
+  const made = sum(inMonth.filter(hasEnded));
+  const expected = sum(inMonth);
+  const owed = customer.filter((b) => hasEnded(b) && b.payment === "on_site").sort((a, b) => a.day.localeCompare(b.day));
+  const noShows = bookings.filter((b) => b.status === "no_show" && b.day.startsWith(month));
   const months = Array.from(new Set([today.slice(0, 7), ...customer.map((b) => b.day.slice(0, 7))])).sort().reverse();
   const monthLabel = (m: string) => new Date(`${m}-15T12:00:00Z`).toLocaleDateString("en-GB", { month: "long", year: "numeric", timeZone: "UTC" });
 
@@ -30,10 +33,10 @@ export default function PaymentsPanel({ bookings, onPaid }: {
         ))}
       </div>
       <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
-        <Stat label="Collected" value={chf(cash + twint)} note={monthLabel(month)} tone="good" />
-        <Stat label="Cash" value={chf(cash)} note={`${paid.filter((b) => b.payment === "paid_cash").length} sessions`} />
-        <Stat label="TWINT" value={chf(twint)} note={`${paid.filter((b) => b.payment === "paid_twint").length} sessions`} />
-        <Stat label="Still to collect" value={chf(owed.reduce((s, b) => s + b.total_chf, 0))} note={`plus ${chf(expected)} booked ahead`} tone={owed.length ? "warn" : "default"} />
+        <Stat label="Made" value={chf(made)} note={`sessions done in ${monthLabel(month)}`} />
+        <Stat label="Expected" value={chf(expected)} note={`everything booked in ${monthLabel(month)}`} />
+        <Stat label="Collected" value={chf(cash + twint)} note={`${chf(cash)} cash · ${chf(twint)} TWINT`} tone="good" />
+        <Stat label="Still to collect" value={chf(sum(owed))} note={`${owed.length} finished session${owed.length === 1 ? "" : "s"}${noShows.length ? ` · ${noShows.length} no-show${noShows.length === 1 ? "" : "s"}` : ""}`} tone={owed.length ? "warn" : "default"} />
       </div>
 
       <Card title="Waiting for payment">
@@ -71,7 +74,7 @@ export default function PaymentsPanel({ bookings, onPaid }: {
           </ul>
         )}
       </Card>
-      <p className="text-[11.5px] text-foreground-500">Nothing is charged online. These totals come from what the team marks as paid on each booking.</p>
+      <p className="text-[11.5px] text-foreground-500">Made and expected update by themselves from the bookings: a session counts as made once its time is over. Collected is what the team marks as paid. Cancellations and no-shows never count.</p>
     </div>
   );
 }

@@ -31,7 +31,7 @@ import PaymentsPanel from "@/pages/admin/components/PaymentsPanel";
 import CustomersPanel from "@/pages/admin/components/CustomersPanel";
 import TeamPanel from "@/pages/admin/components/TeamPanel";
 import PricesPanel from "@/pages/admin/components/PricesPanel";
-import { isHold, isLive, todayZurich } from "@/pages/admin/components/ui";
+import { countsForMoney, hasEnded, isLive } from "@/pages/admin/components/ui";
 
 const inputClass =
   "mt-2 w-full box-border rounded-[10px] border border-white/[0.12] bg-background-100 px-3.5 py-3 text-sm text-foreground-950 placeholder:text-foreground-500 focus:border-primary-500 focus:outline-none";
@@ -77,11 +77,22 @@ const HEADINGS: Record<string, [string, string]> = {
   prices: ["Rates and", "hours."],
 };
 
+const REMEMBER_KEY = "nfh-admin-email";
+
 function Login({ onSignedIn }: { onSignedIn: (s: AdminSession) => void }) {
-  const [email, setEmail] = useState("");
+  const [email, setEmail] = useState(() => {
+    try {
+      return localStorage.getItem(REMEMBER_KEY) ?? "";
+    } catch {
+      return "";
+    }
+  });
   const [password, setPassword] = useState("");
+  const [show, setShow] = useState(false);
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
+  const hour = Number(new Intl.DateTimeFormat("en-GB", { timeZone: "Europe/Zurich", hour: "2-digit", hourCycle: "h23" }).format(new Date()));
+  const greeting = hour < 5 ? "Late session?" : hour < 12 ? "Good morning." : hour < 18 ? "Good afternoon." : "Good evening.";
 
   const submit = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
@@ -93,66 +104,125 @@ function Login({ onSignedIn }: { onSignedIn: (s: AdminSession) => void }) {
         await signOut(session);
         throw new Error("This account doesn't have admin access.");
       }
+      try {
+        localStorage.setItem(REMEMBER_KEY, email.trim());
+      } catch {
+        /* private mode: nothing to remember */
+      }
       onSignedIn(session);
     } catch (e) {
-      setError(e instanceof Error ? e.message : "Couldn't sign in. Try again.");
+      const msg = e instanceof Error ? e.message : "";
+      setError(/invalid|credentials|password/i.test(msg) ? "That email and password don't match. Check for typos and try again." : msg || "Couldn't sign in. Try again.");
     } finally {
       setBusy(false);
     }
   };
 
   return (
-    <div className="flex min-h-screen items-center justify-center bg-background-50 px-4">
-      <div className="w-full max-w-[400px]">
-        <h1 className="headline text-[clamp(1.8rem,4vw,2.4rem)] text-foreground-950">
-          Studio <em>admin.</em>
-        </h1>
-        <p className="mt-3 text-[13px] leading-relaxed text-foreground-700">
-          For the Nile Flow House team only.
-        </p>
-        <form onSubmit={submit} className="mt-7 space-y-4" noValidate>
-          <div>
-            <label htmlFor="admin-email" className="block text-[11px] uppercase tracking-[0.14em] text-foreground-600">
-              Email
-            </label>
-            <input
-              id="admin-email"
-              type="email"
-              autoComplete="username"
-              value={email}
-              onChange={(e) => setEmail(e.target.value)}
-              className={inputClass}
-            />
-          </div>
-          <div>
-            <label htmlFor="admin-password" className="block text-[11px] uppercase tracking-[0.14em] text-foreground-600">
-              Password
-            </label>
-            <input
-              id="admin-password"
-              type="password"
-              autoComplete="current-password"
-              value={password}
-              onChange={(e) => setPassword(e.target.value)}
-              className={inputClass}
-            />
-          </div>
-          {error && <p className="text-[13px] text-rose-400">{error}</p>}
-          <button
-            type="submit"
-            disabled={busy || !email || !password}
-            className="w-full cursor-pointer rounded-pill bg-primary-500 px-5 py-3.5 font-display text-[12px] uppercase tracking-[0.12em] text-background-50 transition-colors hover:bg-primary-400 disabled:cursor-not-allowed disabled:opacity-50"
+    <div className="min-h-screen bg-background-50 lg:grid lg:grid-cols-[minmax(0,1.1fr)_minmax(0,1fr)]">
+      {/* studio photo */}
+      <div className="relative h-[220px] overflow-hidden sm:h-[280px] lg:sticky lg:top-0 lg:h-screen">
+        <img src="/images/studio-main-1600.webp" alt="" className="absolute inset-0 h-full w-full object-cover" />
+        <div className="absolute inset-0 bg-gradient-to-t from-background-50 via-background-50/40 to-background-50/10 lg:bg-gradient-to-r lg:from-background-50/10 lg:via-background-50/30 lg:to-background-50" />
+        <div className="absolute inset-x-0 top-0 z-10 flex items-center gap-2.5 p-5 lg:p-8">
+          <img src="/favicon.svg" alt="" className="h-9 w-9 rounded-[10px]" />
+          <span className="font-heading text-[14px] font-semibold text-foreground-950">Nile Flow House</span>
+        </div>
+        <div className="absolute inset-x-0 bottom-0 hidden h-64 bg-gradient-to-t from-background-50/95 to-transparent lg:block" />
+        <div className="absolute inset-x-0 top-0 hidden h-28 bg-gradient-to-b from-background-50/70 to-transparent lg:block" />
+        <div className="absolute inset-x-0 bottom-0 hidden p-8 lg:block">
+          <p className="text-[11px] uppercase tracking-[0.2em] text-primary-500">Zurich · Recording studio</p>
+          <p className="mt-3 max-w-[380px] text-[15px] leading-relaxed text-foreground-800">
+            Bookings, holds, quotes and money in one place. Everything the website takes in lands here.
+          </p>
+        </div>
+      </div>
+
+      {/* form */}
+      <div className="flex items-start justify-center px-5 pb-12 pt-2 sm:px-8 lg:min-h-screen lg:items-center lg:py-12">
+        <div className="w-full max-w-[400px]">
+          <p className="text-[11px] uppercase tracking-[0.2em] text-primary-500">{greeting}</p>
+          <h1 className="headline mt-2 text-[clamp(2rem,4.4vw,2.8rem)] text-foreground-950">
+            Studio <em>admin.</em>
+          </h1>
+          <p className="mt-3 text-[13.5px] leading-relaxed text-foreground-700">
+            Sign in to run the room. Team members only.
+          </p>
+          <form onSubmit={submit} className="mt-8 space-y-4" noValidate>
+            <div>
+              <label htmlFor="admin-email" className="block text-[11px] uppercase tracking-[0.14em] text-foreground-600">
+                Email
+              </label>
+              <div className="relative">
+                <Icon name="ri-mail-line" className="pointer-events-none absolute left-3.5 top-1/2 mt-1 -translate-y-1/2 text-sm text-foreground-500" />
+                <input
+                  id="admin-email"
+                  type="email"
+                  autoComplete="username"
+                  placeholder="you@example.com"
+                  value={email}
+                  onChange={(e) => setEmail(e.target.value)}
+                  className={`${inputClass} pl-10`}
+                />
+              </div>
+            </div>
+            <div>
+              <label htmlFor="admin-password" className="block text-[11px] uppercase tracking-[0.14em] text-foreground-600">
+                Password
+              </label>
+              <div className="relative">
+                <Icon name="ri-lock-line" className="pointer-events-none absolute left-3.5 top-1/2 mt-1 -translate-y-1/2 text-sm text-foreground-500" />
+                <input
+                  id="admin-password"
+                  type={show ? "text" : "password"}
+                  autoComplete="current-password"
+                  autoFocus={Boolean(email)}
+                  value={password}
+                  onChange={(e) => setPassword(e.target.value)}
+                  className={`${inputClass} pl-10 pr-11`}
+                />
+                <button
+                  type="button"
+                  onClick={() => setShow((v) => !v)}
+                  aria-label={show ? "Hide password" : "Show password"}
+                  className="absolute right-2 top-1/2 mt-1 flex h-8 w-8 -translate-y-1/2 cursor-pointer items-center justify-center rounded-full text-foreground-600 hover:text-foreground-950"
+                >
+                  <Icon name={show ? "ri-eye-off-line" : "ri-eye-line"} className="text-base" />
+                </button>
+              </div>
+            </div>
+            {error && (
+              <p role="alert" className="rounded-[10px] bg-rose-400/[0.08] px-3 py-2.5 text-[13px] text-rose-300">{error}</p>
+            )}
+            <button
+              type="submit"
+              disabled={busy || !email || !password}
+              className="inline-flex w-full cursor-pointer items-center justify-center gap-2 rounded-pill bg-primary-500 px-5 py-3.5 font-display text-[12px] uppercase tracking-[0.12em] text-background-50 transition-colors hover:bg-primary-400 disabled:cursor-not-allowed disabled:opacity-50"
+            >
+              {busy ? (
+                <>
+                  <Icon name="ri-loader-4-line" className="animate-spin text-sm" />
+                  Signing in…
+                </>
+              ) : (
+                <>
+                  Sign in
+                  <Icon name="ri-arrow-right-line" className="text-sm" />
+                </>
+              )}
+            </button>
+          </form>
+          <p className="mt-5 text-[12px] leading-relaxed text-foreground-500">
+            Forgot your password or need access? Ask the studio owner.
+          </p>
+          <a
+            href="/"
+            className="mt-8 inline-flex items-center gap-2 text-[12px] uppercase tracking-[0.14em] text-foreground-600 transition-colors hover:text-primary-500"
           >
-            {busy ? "Signing in…" : "Sign in"}
-          </button>
-        </form>
-        <a
-          href="/"
-          className="mt-8 inline-flex items-center gap-2 text-[12px] uppercase tracking-[0.14em] text-foreground-600 transition-colors hover:text-primary-500"
-        >
-          <Icon name="ri-arrow-left-line" className="text-sm" />
-          Back to the site
-        </a>
+            <Icon name="ri-arrow-left-line" className="text-sm" />
+            Back to the site
+          </a>
+        </div>
       </div>
     </div>
   );
@@ -233,11 +303,9 @@ export default function Admin() {
 
   const me = { name: name ?? session.email.split("@")[0], email: session.email };
   const all = bookings ?? [];
-  const toConfirm = all.filter((b) => b.status === "requested" && !isHold(b)).length;
   const newQuotes = quotes.filter((q) => q.status === "new").length;
-  const today = todayZurich();
-  const owed = all.filter((b) => !isHold(b) && b.status !== "cancelled" && b.day < today && b.payment === "on_site").length;
-  const badge: Record<string, number> = { bookings: toConfirm, quotes: newQuotes, payments: owed };
+  const owed = all.filter((b) => countsForMoney(b) && hasEnded(b) && b.payment === "on_site").length;
+  const badge: Record<string, number> = { quotes: newQuotes, payments: owed };
 
   const replaceBooking = (row: AdminBooking) => setBookings((prev) => (prev ?? []).map((b) => (b.id === row.id ? row : b)));
   const update = async (id: string, patch: BookingPatch) => {
@@ -272,6 +340,13 @@ export default function Admin() {
     const row = await blockContact(session, { ...input, blocked_by: me.name });
     setBlocked((prev) => [row, ...prev]);
   };
+  const banFromBooking = async (b: AdminBooking, reason: string | null) => {
+    try {
+      await block({ email: b.email || null, phone: b.phone || null, reason });
+    } catch {
+      setError("Couldn't save the ban. They may already be banned.");
+    }
+  };
   const unblock = async (id: string) => {
     try {
       await unblockContact(session, id);
@@ -288,7 +363,7 @@ export default function Admin() {
   };
 
   const [lead, accent] = HEADINGS[tab];
-  const nextLive = all.filter((b) => isLive(b) && b.day >= today).length;
+  const nextLive = all.filter((b) => isLive(b) && !hasEnded(b)).length;
 
   return (
     <div className="min-h-screen bg-background-50">
@@ -389,7 +464,7 @@ export default function Admin() {
                 )}
                 {tab === "reserve" && <ReservePanel key={prefill ? `${prefill.day}-${prefill.hour}` : "new"} me={me} bookings={all} prefill={prefill} onCreate={create} />}
                 {tab === "bookings" && (
-                  <BookingsPanel bookings={all} filter={filter} focus={focus}
+                  <BookingsPanel bookings={all} blocked={blocked} onBan={banFromBooking} filter={filter} focus={focus}
                     setFilter={(f) => { setFilter(f); setFocus(null); }} onUpdate={update} onDelete={remove} />
                 )}
                 {tab === "quotes" && <QuotesPanel quotes={quotes} onStatus={setQuoteStatus} />}

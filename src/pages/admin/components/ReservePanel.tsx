@@ -32,7 +32,6 @@ export default function ReservePanel({ me, bookings, prefill, onCreate }: {
   const [email, setEmail] = useState("");
   const [phone, setPhone] = useState("");
   const [notes, setNotes] = useState("");
-  const [confirmed, setConfirmed] = useState(true);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const [done, setDone] = useState<AdminBooking | null>(null);
@@ -61,7 +60,7 @@ export default function ReservePanel({ me, bookings, prefill, onCreate }: {
           ? { ...base, session_id: "hold", session_name: "Studio hold", extras: [], total_chf: 0, status: "confirmed",
               payment: "admin_hold", name: me.name, email: me.email, phone: "", project: purpose, notes: notes.trim() || null }
           : { ...base, session_id: session.id, session_name: session.name, extras: extras.map((id) => BOOKING_EXTRAS.find((e) => e.id === id)?.name ?? id),
-              total_chf: total, status: confirmed ? "confirmed" : "requested", payment: "on_site", name: name.trim(), email: email.trim(),
+              total_chf: total, status: "confirmed", payment: "on_site", name: name.trim(), email: email.trim(),
               phone: phone.trim(), notes: [notes.trim(), `Added by ${me.name}`].filter(Boolean).join("\n") };
       const row = await onCreate(input);
       setDone(row);
@@ -152,10 +151,6 @@ export default function ReservePanel({ me, bookings, prefill, onCreate }: {
                 <span className={labelClass}>Phone</span>
                 <div className="mt-1.5"><PhoneField key={done?.id ?? "new"} id="adm-phone" value={phone} onChange={setPhone} inputClass={inputClass.replace("mt-1.5 ", "")} /></div>
               </div>
-              <label className="flex cursor-pointer items-center gap-2.5 text-[13px] text-foreground-800">
-                <input type="checkbox" checked={confirmed} onChange={(e) => setConfirmed(e.target.checked)} className="h-4 w-4 accent-[#5EC4B6]" />
-                Already confirmed with the customer
-              </label>
             </>
           )}
 

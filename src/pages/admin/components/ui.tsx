@@ -31,20 +31,44 @@ export function weekday(iso: string) {
 export const chf = (n: number) => `CHF ${n.toLocaleString("de-CH").replace(/’/g, "'")}`;
 
 export const isLive = (b: AdminBooking) => b.status === "requested" || b.status === "confirmed";
+
+/** Current hour in Zurich (0–23). */
+export function hourZurich() {
+  return Number(new Intl.DateTimeFormat("en-GB", { timeZone: "Europe/Zurich", hour: "2-digit", hourCycle: "h23" }).format(new Date()));
+}
+/** True once the session's last hour is over (Zurich time). */
+export function hasEnded(b: Pick<AdminBooking, "day" | "start_hour" | "hours">) {
+  const today = todayZurich();
+  return b.day < today || (b.day === today && b.start_hour + b.hours <= hourZurich());
+}
+/** True once the session has started (used for the no-show button). */
+export function hasStarted(b: Pick<AdminBooking, "day" | "start_hour">) {
+  const today = todayZurich();
+  return b.day < today || (b.day === today && b.start_hour <= hourZurich());
+}
+/** What the team sees: bookings are confirmed on arrival and turn "done" by themselves once the time is over. */
+export function shownStatus(b: AdminBooking): BookingStatus {
+  if (b.status === "cancelled" || b.status === "no_show" || b.status === "completed") return b.status;
+  return hasEnded(b) ? "completed" : "confirmed";
+}
+/** Customer bookings that count towards money (not holds, cancellations or no-shows). */
+export const countsForMoney = (b: AdminBooking) => !isHold(b) && b.status !== "cancelled" && b.status !== "no_show";
 export const isHold = (b: AdminBooking) => b.payment === "admin_hold";
 export const isPaid = (b: AdminBooking) => b.payment === "paid_cash" || b.payment === "paid_twint";
 
 export const STATUS_LABEL: Record<BookingStatus, string> = {
-  requested: "To confirm",
+  requested: "Confirmed",
   confirmed: "Confirmed",
   completed: "Done",
   cancelled: "Cancelled",
+  no_show: "No-show",
 };
 export const STATUS_TONE: Record<BookingStatus, PillTone> = {
-  requested: "amber",
+  requested: "teal",
   confirmed: "teal",
   completed: "grey",
   cancelled: "red",
+  no_show: "amber",
 };
 export const PAYMENT_LABEL: Record<BookingPayment, string> = {
   on_site: "Pays at the studio",
