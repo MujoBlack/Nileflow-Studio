@@ -325,7 +325,7 @@ export default function Admin() {
       await deleteBooking(session, id);
       setBookings((prev) => (prev ?? []).filter((b) => b.id !== id));
     } catch {
-      setError("Couldn't remove that. Refresh and try again.");
+      setError("Couldn't remove that. Only the admin who made a hold can remove it.");
     }
   };
   const create = async (input: NewBooking) => {
@@ -471,7 +471,7 @@ export default function Admin() {
                 )}
                 {tab === "reserve" && <ReservePanel key={prefill ? `${prefill.day}-${prefill.hour}` : "new"} me={me} bookings={all} prefill={prefill} onCreate={create} />}
                 {tab === "bookings" && (
-                  <BookingsPanel bookings={all} blocked={blocked} onBan={banFromBooking} filter={filter} focus={focus}
+                  <BookingsPanel me={session.email} bookings={all} blocked={blocked} onBan={banFromBooking} filter={filter} focus={focus}
                     setFilter={(f) => { setFilter(f); setFocus(null); }} onUpdate={update} onDelete={remove} />
                 )}
                 {tab === "quotes" && <QuotesPanel quotes={quotes} onStatus={setQuoteStatus} />}

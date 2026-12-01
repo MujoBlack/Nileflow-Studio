@@ -183,6 +183,7 @@ export async function updateBooking(
     headers: { Prefer: "return=representation" },
     body: JSON.stringify(patch),
   })) as AdminBooking[];
+  if (!rows[0]) throw new Error("Not allowed");
   return rows[0];
 }
 
@@ -229,7 +230,12 @@ async function overlaps(session: AdminSession, day: string, start: number, hours
 }
 
 export async function deleteBooking(session: AdminSession, id: string) {
-  await rest(session, `bookings?id=eq.${encodeURIComponent(id)}`, { method: "DELETE" });
+  const rows = (await rest(session, `bookings?id=eq.${encodeURIComponent(id)}`, {
+    method: "DELETE",
+    headers: { Prefer: "return=representation" },
+  })) as AdminBooking[];
+  // row-level security skips rows this admin may not touch (another admin's hold) without an error
+  if (!rows.length) throw new Error("Not allowed");
 }
 
 export type QuoteStatus = "new" | "replied" | "won" | "archived";

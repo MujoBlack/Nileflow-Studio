@@ -9,12 +9,15 @@ const btn =
   "cursor-pointer whitespace-nowrap rounded-pill border px-3.5 py-1.5 text-[11px] uppercase tracking-[0.1em] transition-colors disabled:cursor-not-allowed disabled:opacity-50";
 
 export default function BookingCard({
+  me,
   booking,
   onUpdate,
   onDelete,
   banned = false,
   onBan,
 }: {
+  /** Signed-in admin's email: only the admin who made a hold can change or remove it. */
+  me: string;
   booking: AdminBooking;
   onUpdate: (patch: BookingPatch) => Promise<void>;
   onDelete: () => Promise<void>;
@@ -36,6 +39,7 @@ export default function BookingCard({
     }
   };
   const hold = isHold(booking);
+  const othersHold = hold && booking.email.trim().toLowerCase() !== me.trim().toLowerCase();
   const digits = booking.phone.replace(/\D/g, "");
   const live = booking.status === "requested" || booking.status === "confirmed";
   const status = shownStatus(booking);
@@ -144,12 +148,17 @@ export default function BookingCard({
             Undo no-show
           </button>
         )}
-        {!editingNotes && (
+        {!editingNotes && !othersHold && (
           <button type="button" onClick={() => setEditingNotes(true)} className={`${btn} border-white/[0.15] text-foreground-700`}>
             <Icon name="ri-sticky-note-line" className="mr-1 text-xs" />{booking.notes ? "Edit note" : "Add note"}
           </button>
         )}
-        {hold ? (
+        {othersHold ? (
+          <p className="flex items-center gap-1.5 self-center text-[11.5px] text-foreground-500">
+            <Icon name="ri-lock-line" className="text-xs" />
+            Only {booking.name.split(" ")[0]} can change or remove this hold
+          </p>
+        ) : hold ? (
           confirm === "delete" ? (
             <>
               <button type="button" disabled={busy} onClick={() => run(onDelete)} className={`${btn} border-rose-400 bg-rose-400/15 text-rose-200`}>

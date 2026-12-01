@@ -20,7 +20,8 @@ export function isBanned(blocked: BlockedContact[], b: Pick<AdminBooking, "email
   return blocked.some((x) => (x.email && x.email.toLowerCase() === b.email.toLowerCase()) || (x.phone && digits && x.phone.replace(/\D/g, "") === digits));
 }
 
-export default function BookingsPanel({ bookings, blocked, onBan, filter, setFilter, focus, onUpdate, onDelete }: {
+export default function BookingsPanel({ me, bookings, blocked, onBan, filter, setFilter, focus, onUpdate, onDelete }: {
+  me: string;
   bookings: AdminBooking[];
   blocked: BlockedContact[];
   onBan: (b: AdminBooking, reason: string | null) => Promise<void>;
@@ -77,7 +78,7 @@ export default function BookingsPanel({ bookings, blocked, onBan, filter, setFil
         ) : (
           <ul className="space-y-3">
             {shown.map((b) => (
-              <BookingCard key={b.id} booking={b} onUpdate={(p) => onUpdate(b.id, p)} onDelete={() => onDelete(b.id)}
+              <BookingCard key={b.id} me={me} booking={b} onUpdate={(p) => onUpdate(b.id, p)} onDelete={() => onDelete(b.id)}
                 banned={!isHold(b) && isBanned(blocked, b)} onBan={(reason) => onBan(b, reason)} />
             ))}
           </ul>
