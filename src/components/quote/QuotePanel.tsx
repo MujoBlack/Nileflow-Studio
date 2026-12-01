@@ -5,8 +5,8 @@ import { services } from "@/mocks/services";
 import { siteInfo } from "@/mocks/site";
 import Icon from "@/components/base/Icon";
 import PhoneField from "@/components/form/PhoneField";
+import { functionUrl, supabaseHeaders } from "@/lib/backend";
 
-const SUBMIT_ADDR = "https://readdy.ai/api/form/dbdmdtr0h265e6qa8s4g";
 
 const SERVICE_OPTIONS = [...services.map((s) => s.name), "Something else"];
 
@@ -58,42 +58,24 @@ export default function QuotePanel({ open, initialService, onClose }: QuotePanel
     setStatus("sending");
     setErrorMessage("");
 
-    const body = new URLSearchParams();
+    const body: Record<string, string> = {};
     data.forEach((value, key) => {
       if (key === "company_alt") return;
-      if (typeof value === "string" && value.trim() === "") return;
-      body.append(key, String(value));
+      if (typeof value === "string" && value.trim() !== "") body[key] = value.trim();
     });
 
     try {
-      const response = await fetch(SUBMIT_ADDR, {
+      const response = await fetch(functionUrl("create-quote"), {
         method: "POST",
-        headers: { "Content-Type": "application/x-www-form-urlencoded" },
-        body: body.toString(),
+        headers: supabaseHeaders(),
+        body: JSON.stringify(body),
       });
+      const parsed = (await response.json().catch(() => null)) as { ok?: boolean; error?: string } | null;
 
-      const responseText = await response.text();
-
-      let parsed: {
-        code?: string;
-        message?: string;
-        meta?: { message?: string; detail?: string };
-      } | null = null;
-      try {
-        parsed = JSON.parse(responseText);
-      } catch {
-        parsed = null;
-      }
-
-      const serverMessage =
-        parsed?.meta?.message || parsed?.message || parsed?.meta?.detail || "";
-      const isSpam = /spam/i.test(serverMessage) || /spam/i.test(responseText);
-      const ok = response.ok && parsed?.code === "OK" && !isSpam;
-
-      if (!ok) {
+      if (!response.ok || !parsed?.ok) {
         setStatus("error");
         setErrorMessage(
-          serverMessage ||
+          parsed?.error ||
             "We couldn't send that just now. Please email us directly and we'll pick it up.",
         );
         return;

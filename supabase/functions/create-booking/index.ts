@@ -148,23 +148,25 @@ function measureText(font: opentype.Font, text: string, size: number, ls: number
   return { width: Math.ceil(x) + 2, height: Math.ceil(capH) + 4 };
 }
 
+// Big text is drawn as Phudu images (see boldImg); this Impact stack is the fallback when images are off.
+const H = "font-family:'Phudu',Impact,Haettenschweiler,'Arial Narrow Bold','Arial Black',sans-serif;font-weight:800;text-transform:uppercase;";
+const B = "font-family:Inter,Helvetica,Arial,sans-serif;";
+const label = `${B}margin:0;font-size:11px;letter-spacing:2px;text-transform:uppercase;color:#6b6b73;`;
+
+/** Text drawn as a Phudu image by email-text, with the same words (Impact stack) as alt text when images are off. */
+function boldImg(font: opentype.Font | null | undefined, text: string, size: number, ls = 0, c = "0E0E10", b = "F4F4F6") {
+  const t = text.toUpperCase();
+  if (!font) return `<span style="${H}font-size:${size}px;line-height:1.15;letter-spacing:${ls}px;color:#${c};">${esc(t)}</span>`;
+  const { width, height } = measureText(font, t, size, ls);
+  const q = new URLSearchParams({ t, s: String(size), ls: String(ls), c, b });
+  return `<img src="${TEXT_IMG}?${q.toString().replace(/\+/g, "%20")}" width="${width}" height="${height}" alt="${esc(t)}" style="display:inline-block;border:0;width:${width}px;height:${height}px;vertical-align:bottom;${H}font-size:${size}px;color:#${c};">`;
+}
+
 function ticketEmail(o: {
   sessionId: string; ref: string; firstName: string; session: string; day: string; startHour: number; hours: number;
   extras: string; total: number; font?: opentype.Font | null;
 }) {
-  // Big text is drawn as Phudu images (see bold()); this Impact stack is the fallback when images are off.
-  const H = "font-family:'Phudu',Impact,Haettenschweiler,'Arial Narrow Bold','Arial Black',sans-serif;font-weight:800;text-transform:uppercase;";
-  const B = "font-family:Inter,Helvetica,Arial,sans-serif;";
-  const label = `${B}margin:0;font-size:11px;letter-spacing:2px;text-transform:uppercase;color:#6b6b73;`;
-  // Text drawn as a Phudu image, with the same text (Impact stack) as alt text when images are off.
-  const bold = (text: string, size: number, ls = 0, c = "0E0E10", b = "F4F4F6") => {
-    const t = text.toUpperCase();
-    const fallback = `<span style="${H}font-size:${size}px;line-height:1.15;letter-spacing:${ls}px;color:#${c};">${esc(t)}</span>`;
-    if (!o.font) return fallback;
-    const { width, height } = measureText(o.font, t, size, ls);
-    const q = new URLSearchParams({ t, s: String(size), ls: String(ls), c, b });
-    return `<img src="${TEXT_IMG}?${q.toString().replace(/\+/g, "%20")}" width="${width}" height="${height}" alt="${esc(t)}" style="display:inline-block;border:0;width:${width}px;height:${height}px;vertical-align:bottom;${H}font-size:${size}px;color:#${c};">`;
-  };
+  const bold = (text: string, size: number, ls = 0, c = "0E0E10", b = "F4F4F6") => boldImg(o.font, text, size, ls, c, b);
   const cell = (k: string, v: string, big = false) =>
     `<td valign="top" width="50%" style="padding:0 12px 22px 0;"><p style="${label}">${k}</p><p style="margin:${big ? 8 : 6}px 0 0;${
       big ? "line-height:0;" : `${B}font-size:15px;font-weight:600;line-height:1.4;color:#0E0E10;`
@@ -264,6 +266,99 @@ function ticketEmail(o: {
 </body></html>`;
 }
 
+// ---------- Studio email: "New booking" alert to bookings@ ----------
+function studioEmail(o: {
+  sessionId: string; ref: string; session: string; day: string; startHour: number; hours: number; extras: string;
+  total: number; name: string; email: string; phone: string; project: string; firstTime: string; notes: string;
+  font?: opentype.Font | null;
+}) {
+  const bold = (text: string, size: number, ls = 0, c = "0E0E10", b = "F4F4F6") => boldImg(o.font, text, size, ls, c, b);
+  const time = `${hh(o.startHour)} – ${hh(o.startHour + o.hours)}`;
+  const digits = o.phone.replace(/\D/g, "");
+  const first = o.name.split(/\s+/)[0];
+  const big = (k: string, v: string) =>
+    `<td valign="top" width="50%" style="padding:0 12px 20px 0;"><p style="${label}">${k}</p><p style="margin:8px 0 0;line-height:0;">${bold(v, 22)}</p></td>`;
+  const row = (k: string, v: string) =>
+    `<tr><td valign="top" width="130" style="${B}padding:0 12px 12px 0;font-size:12px;letter-spacing:1px;text-transform:uppercase;color:#6b6b73;">${k}</td><td style="${B}padding:0 0 12px;font-size:15px;line-height:1.45;font-weight:600;color:#0E0E10;">${v}</td></tr>`;
+  const btn = (href: string, text: string, primary = false) =>
+    `<td class="btn" style="padding:0 6px 8px 0;"><a href="${esc(href)}" style="${B}display:inline-block;padding:12px 18px;border-radius:999px;${
+      primary ? "background:#5EC4B6;color:#0E0E10;" : "border:1px solid #CFCFD4;color:#0E0E10;"
+    }text-decoration:none;font-weight:700;font-size:12px;letter-spacing:1.5px;text-transform:uppercase;">${text}</a></td>`;
+
+  return `<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="color-scheme" content="dark light"><meta name="supported-color-schemes" content="dark light">
+<title>New booking ${esc(o.ref)}</title>
+<style>
+  @media (max-width:620px){ .wrap{width:100%!important} .px{padding-left:20px!important;padding-right:20px!important} .btn{display:block!important;padding:0 0 8px!important} .btn a{display:block!important;text-align:center!important} }
+  a{color:#0E0E10}
+</style></head>
+<body style="margin:0;padding:0;background:#18181B;">
+<div style="display:none;max-height:0;overflow:hidden;opacity:0;">${esc(o.name)} booked ${esc(o.session)}: ${esc(shortDay(o.day))}, ${time}, CHF ${o.total}.</div>
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" bgcolor="#18181B" style="background:#18181B;">
+<tr><td align="center" style="padding:28px 12px;">
+<table role="presentation" class="wrap" width="600" cellpadding="0" cellspacing="0" border="0" style="width:600px;max-width:600px;">
+
+  <tr><td style="padding:0 4px 22px;">
+    <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0"><tr>
+      <td><img src="${SITE}/images/email-brand.png" width="220" height="36" alt="Nile Flow House" style="display:block;border:0;width:220px;height:36px;"></td>
+      <td align="right" style="${B}font-size:11px;letter-spacing:2px;text-transform:uppercase;color:#5EC4B6;">Studio alert</td>
+    </tr></table>
+  </td></tr>
+
+  <tr><td class="px" style="padding:0 4px 20px;">
+    <p style="margin:0;line-height:0;">${bold("New booking", 40, 0, "F4F4F6", "18181B")}</p>
+    <p style="${B}margin:12px 0 0;font-size:15px;line-height:1.6;color:#C9C9D0;">${esc(o.name)} asked for a ${esc(o.session.toLowerCase())}. Confirm it in the admin page, then reply so they know it's on.</p>
+  </td></tr>
+
+  <tr><td>
+    <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" bgcolor="#F4F4F6" style="background:#F4F4F6;border-radius:16px;">
+      <tr><td class="px" style="padding:24px 28px 4px;">
+        <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0"><tr>
+          <td><span style="${B}display:inline-block;padding:6px 12px;border-radius:999px;background:#5EC4B6;color:#0E0E10;font-size:11px;font-weight:700;letter-spacing:2px;text-transform:uppercase;">${esc(o.session)}</span></td>
+          <td align="right" style="line-height:0;">${bold(o.ref, 18, 2)}</td>
+        </tr></table>
+      </td></tr>
+      <tr><td class="px" style="padding:20px 28px 0;">
+        <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0">
+          <tr>${big("Day", shortDay(o.day))}${big("Time", time)}</tr>
+          <tr>${big("To pay", `CHF ${o.total}`)}<td valign="top" width="50%" style="padding:0 0 20px;"><p style="${label}">Extras</p><p style="${B}margin:8px 0 0;font-size:15px;font-weight:600;line-height:1.4;color:#0E0E10;">${esc(o.extras)}</p></td></tr>
+        </table>
+      </td></tr>
+      <tr><td style="padding:0 28px;"><div style="border-top:2px dashed #CFCFD4;height:0;line-height:0;font-size:0;">&nbsp;</div></td></tr>
+      <tr><td class="px" style="padding:22px 28px 10px;">
+        <p style="${label}margin-bottom:14px;">Customer</p>
+        <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0">
+          ${row("Name", esc(o.name))}
+          ${row("Email", `<a href="mailto:${esc(o.email)}" style="color:#0E0E10;">${esc(o.email)}</a>`)}
+          ${row("Phone", `<a href="tel:+${digits}" style="color:#0E0E10;">${esc(o.phone)}</a>`)}
+          ${row("Artist / project", esc(o.project || "—"))}
+          ${row("First time here", esc(o.firstTime || "—"))}
+          ${row("Notes", esc(o.notes || "—").replace(/\n/g, "<br>"))}
+        </table>
+      </td></tr>
+      <tr><td class="px" style="padding:6px 28px 24px;">
+        <table role="presentation" cellpadding="0" cellspacing="0" border="0"><tr>
+          ${btn(`mailto:${o.email}?subject=${encodeURIComponent(`Your booking ${o.ref} at Nile Flow House`)}`, `Email ${esc(first)}`, true)}
+          ${btn(`tel:+${digits}`, "Call")}
+          ${btn(`https://wa.me/${digits}`, "WhatsApp")}
+        </tr></table>
+      </td></tr>
+    </table>
+  </td></tr>
+
+  <tr><td style="padding-top:18px;">
+    <a href="${SITE}/admin" style="${B}display:block;text-align:center;padding:15px 0;border-radius:999px;border:1px solid #3a3a40;color:#F4F4F6;text-decoration:none;font-weight:700;font-size:13px;letter-spacing:1.5px;text-transform:uppercase;">Open the studio admin</a>
+  </td></tr>
+  <tr><td align="center" class="px" style="padding:22px 20px 4px;${B}font-size:12px;line-height:1.7;color:#8b8b93;">
+    Hitting Reply writes straight to ${esc(o.name)}.<br>Nile Flow House &middot; bookings@nileflowhouse.com
+  </td></tr>
+
+</table>
+</td></tr></table>
+</body></html>`;
+}
+
 Deno.serve(async (req) => {
   if (req.method === "OPTIONS") return new Response("ok", { headers: cors });
   if (req.method !== "POST") return json({ error: "Method not allowed" }, 405);
@@ -315,6 +410,14 @@ Deno.serve(async (req) => {
     { auth: { persistSession: false } },
   );
 
+  // Banned customers (Customers and bans in /admin) can't book online.
+  const phoneDigits = phone.replace(/\D/g, "");
+  const { data: blocked } = await supabase.from("blocked_contacts").select("email, phone");
+  if ((blocked ?? []).some((b) =>
+    (b.email && b.email.toLowerCase() === email.toLowerCase()) ||
+    (b.phone && b.phone.replace(/\D/g, "") === phoneDigits)
+  )) return json({ error: "We can't take this booking online. Please call the studio." }, 403);
+
   let ref = "";
   let inserted: { ref: string; manage_key: string } | null = null;
   for (let attempt = 0; attempt < 5 && !inserted; attempt += 1) {
@@ -351,32 +454,20 @@ Deno.serve(async (req) => {
 
   const when = `${prettyDay(day)}, ${hh(startHour)} – ${hh(startHour + hours)}`;
   const extrasText = extras.map((id) => EXTRAS[id].name).join(", ") || "None";
-  const rows: [string, string][] = [
-    ["Reference", ref],
-    ["Session", session.name],
-    ["When", when],
-    ["Extras", extrasText],
-    ["Total", `CHF ${total} (cash or TWINT at the studio)`],
-    ["Name", name],
-    ["Email", email],
-    ["Phone", phone],
-    ["Artist / project", project || "—"],
-    ["First time here", firstTime || "—"],
-    ["Notes", notes || "—"],
-  ];
-  const table = `<table cellpadding="6" style="border-collapse:collapse;font:14px Arial,sans-serif">${rows
-    .map(([k, v]) => `<tr><td style="color:#666">${esc(k)}</td><td><b>${esc(v)}</b></td></tr>`)
-    .join("")}</table>`;
 
   const notify = (Deno.env.get("NOTIFY_EMAIL") || "bookings@nileflowhouse.com")
     .split(",")
     .map((s) => s.trim())
     .filter(Boolean);
 
+  const font = await loadPhudu();
   const studioMail = await sendEmail(
     notify,
     `New booking ${ref}: ${session.name}, ${when}`,
-    `<p style="font:14px Arial,sans-serif">New booking request from the website. Reply to this email to reach ${esc(name)}.</p>${table}`,
+    studioEmail({
+      sessionId, ref, session: session.name, day, startHour, hours, extras: extrasText, total,
+      name, email, phone, project, firstTime, notes, font,
+    }),
     email,
   );
   if (!studioMail.ok) console.error("studio email failed", studioMail.error);
@@ -394,7 +485,7 @@ Deno.serve(async (req) => {
       hours,
       extras: extras.map((id) => EXTRAS[id].name).join(", ") || "None",
       total,
-      font: await loadPhudu(),
+      font,
     }),
     Deno.env.get("REPLY_TO_EMAIL") || "bookings@nileflowhouse.com",
   );

@@ -1,0 +1,178 @@
+import { useState } from "react";
+import Icon from "@/components/base/Icon";
+import type { AdminBooking } from "@/lib/adminApi";
+import { PAYMENT_LABEL, Pill, STATUS_LABEL, STATUS_TONE, chf, isHold, prettyDay, range } from "@/pages/admin/components/ui";
+
+export type BookingPatch = Partial<Pick<AdminBooking, "status" | "payment" | "notes">>;
+
+const btn =
+  "cursor-pointer whitespace-nowrap rounded-pill border px-3.5 py-1.5 text-[11px] uppercase tracking-[0.1em] transition-colors disabled:cursor-not-allowed disabled:opacity-50";
+
+export default function BookingCard({
+  booking,
+  onUpdate,
+  onDelete,
+}: {
+  booking: AdminBooking;
+  onUpdate: (patch: BookingPatch) => Promise<void>;
+  onDelete: () => Promise<void>;
+}) {
+  const [busy, setBusy] = useState(false);
+  const [confirm, setConfirm] = useState<"cancel" | "delete" | null>(null);
+  const [editingNotes, setEditingNotes] = useState(false);
+  const [notes, setNotes] = useState(booking.notes ?? "");
+  const run = async (fn: () => Promise<void>) => {
+    setBusy(true);
+    try {
+      await fn();
+    } finally {
+      setBusy(false);
+      setConfirm(null);
+    }
+  };
+  const hold = isHold(booking);
+  const digits = booking.phone.replace(/\D/g, "");
+  const live = booking.status === "requested" || booking.status === "confirmed";
+
+  return (
+    <li className={`rounded-card border bg-background-100 p-5 ${hold ? "border-amber-400/25" : "border-white/[0.08]"}`}>
+      <div className="flex flex-wrap items-start justify-between gap-3">
+        <div className="min-w-0">
+          <p className="font-display text-[15px] uppercase tracking-[0.04em] text-foreground-950">
+            {prettyDay(booking.day)} · {range(booking)}
+          </p>
+          <p className="mt-1 text-[13px] text-foreground-700">
+            {hold ? booking.project || "Studio hold" : booking.session_name} · {booking.hours} h
+            {booking.extras.length > 0 && ` · + ${booking.extras.join(", ")}`}
+          </p>
+        </div>
+        <div className="flex items-center gap-2">
+          {hold ? <Pill tone="amber">Studio hold</Pill> : <Pill tone={STATUS_TONE[booking.status]}>{STATUS_LABEL[booking.status]}</Pill>}
+          {!hold && <span className="font-display text-[15px] text-foreground-950">{chf(booking.total_chf)}</span>}
+        </div>
+      </div>
+
+      <div className="mt-4 grid gap-x-6 gap-y-1.5 text-[13px] text-foreground-800 sm:grid-cols-2">
+        <p>
+          <span className="text-foreground-500">{hold ? "Held by " : "Name "}</span>
+          {booking.name}
+          {booking.first_time === "yes" && <span className="ml-2 text-[11px] text-primary-500">first time</span>}
+        </p>
+        {!hold && (
+          <>
+            <p className="truncate">
+              <span className="text-foreground-500">Email </span>
+              <a href={`mailto:${booking.email}`} className="hover:text-primary-500">{booking.email}</a>
+            </p>
+            <p>
+              <span className="text-foreground-500">Phone </span>
+              {booking.phone ? (
+                <>
+                  <a href={`tel:+${digits}`} className="hover:text-primary-500">{booking.phone}</a>
+                  <a href={`https://wa.me/${digits}`} target="_blank" rel="noreferrer" className="ml-2 text-primary-500">WhatsApp</a>
+                </>
+              ) : "—"}
+            </p>
+          </>
+        )}
+        <p>
+          <span className="text-foreground-500">Ref </span>
+          {booking.ref}
+          {!hold && <> · <span className="text-foreground-600">{PAYMENT_LABEL[booking.payment]}</span></>}
+        </p>
+        {booking.project && !hold && (
+          <p className="sm:col-span-2"><span className="text-foreground-500">Project </span>{booking.project}</p>
+        )}
+        {editingNotes ? (
+          <div className="sm:col-span-2">
+            <textarea value={notes} onChange={(e) => setNotes(e.target.value)} rows={3}
+              className="w-full box-border rounded-[10px] border border-white/[0.12] bg-background-50 px-3 py-2 text-[13px] text-foreground-950 focus:border-primary-500 focus:outline-none" />
+            <div className="mt-2 flex gap-2">
+              <button type="button" disabled={busy} className={`${btn} border-primary-500 text-primary-500`}
+                onClick={() => run(async () => { await onUpdate({ notes: notes.trim() || null }); setEditingNotes(false); })}>
+                Save note
+              </button>
+              <button type="button" className={`${btn} border-white/[0.15] text-foreground-700`} onClick={() => setEditingNotes(false)}>Close</button>
+            </div>
+          </div>
+        ) : booking.notes ? (
+          <p className="whitespace-pre-line sm:col-span-2"><span className="text-foreground-500">Notes </span>{booking.notes}</p>
+        ) : null}
+        <p className="text-[11.5px] text-foreground-500 sm:col-span-2">
+          Added {new Date(booking.created_at).toLocaleString("en-GB", { timeZone: "Europe/Zurich", dateStyle: "medium", timeStyle: "short" })}
+        </p>
+      </div>
+
+      <div className="mt-4 flex flex-wrap gap-2 border-t border-white/[0.06] pt-4">
+        {!hold && booking.status === "requested" && (
+          <button type="button" disabled={busy} onClick={() => run(() => onUpdate({ status: "confirmed" }))}
+            className={`${btn} border-primary-500 bg-primary-500 text-background-50 hover:bg-primary-400`}>
+            Confirm
+          </button>
+        )}
+        {!hold && booking.status === "confirmed" && (
+          <button type="button" disabled={busy} onClick={() => run(() => onUpdate({ status: "completed" }))}
+            className={`${btn} border-white/[0.15] text-foreground-800 hover:border-primary-500/60`}>
+            Mark done
+          </button>
+        )}
+        {!hold && booking.status !== "cancelled" && booking.payment === "on_site" && (
+          <>
+            <button type="button" disabled={busy} onClick={() => run(() => onUpdate({ payment: "paid_cash" }))}
+              className={`${btn} border-white/[0.15] text-foreground-800 hover:border-primary-500/60`}>
+              Paid cash
+            </button>
+            <button type="button" disabled={busy} onClick={() => run(() => onUpdate({ payment: "paid_twint" }))}
+              className={`${btn} border-white/[0.15] text-foreground-800 hover:border-primary-500/60`}>
+              Paid TWINT
+            </button>
+          </>
+        )}
+        {!hold && (booking.payment === "paid_cash" || booking.payment === "paid_twint") && (
+          <button type="button" disabled={busy} onClick={() => run(() => onUpdate({ payment: "on_site" }))}
+            className={`${btn} border-white/[0.15] text-foreground-600`}>
+            Undo payment
+          </button>
+        )}
+        {!editingNotes && (
+          <button type="button" onClick={() => setEditingNotes(true)} className={`${btn} border-white/[0.15] text-foreground-700`}>
+            <Icon name="ri-sticky-note-line" className="mr-1 text-xs" />{booking.notes ? "Edit note" : "Add note"}
+          </button>
+        )}
+        {hold ? (
+          confirm === "delete" ? (
+            <>
+              <button type="button" disabled={busy} onClick={() => run(onDelete)} className={`${btn} border-rose-400 bg-rose-400/15 text-rose-200`}>
+                Yes, free the time
+              </button>
+              <button type="button" onClick={() => setConfirm(null)} className={`${btn} border-white/[0.15] text-foreground-700`}>Keep</button>
+            </>
+          ) : (
+            <button type="button" onClick={() => setConfirm("delete")}
+              className={`${btn} border-white/[0.15] text-foreground-600 hover:border-rose-400/60 hover:text-rose-300`}>
+              Remove hold
+            </button>
+          )
+        ) : live && (
+          confirm === "cancel" ? (
+            <>
+              <button type="button" disabled={busy} onClick={() => run(() => onUpdate({ status: "cancelled" }))}
+                className={`${btn} border-rose-400 bg-rose-400/15 text-rose-200`}>
+                Yes, cancel it
+              </button>
+              <button type="button" onClick={() => setConfirm(null)} className={`${btn} border-white/[0.15] text-foreground-700`}>Keep</button>
+            </>
+          ) : (
+            <button type="button" onClick={() => setConfirm("cancel")}
+              className={`${btn} border-white/[0.15] text-foreground-600 hover:border-rose-400/60 hover:text-rose-300`}>
+              Cancel booking
+            </button>
+          )
+        )}
+      </div>
+      {confirm === "cancel" && (
+        <p className="mt-2 text-[11.5px] text-foreground-600">The customer isn't emailed automatically. Let them know by email or WhatsApp.</p>
+      )}
+    </li>
+  );
+}
