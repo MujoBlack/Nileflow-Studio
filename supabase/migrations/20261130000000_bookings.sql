@@ -3,12 +3,12 @@
 -- create-booking edge function (service role); the site only sees which
 -- hours are taken, through public.taken_slots().
 
-create extension if not exists btree_gist;
+create extension if not exists btree_gist with schema extensions;
 
 create table public.bookings (
   id            uuid primary key default gen_random_uuid(),
   ref           text not null unique,
-  manage_key    text not null default encode(gen_random_bytes(12), 'hex'),
+  manage_key    text not null default encode(extensions.gen_random_bytes(12), 'hex'),
   session_id    text not null,
   session_name  text not null,
   day           date not null,
@@ -89,8 +89,14 @@ revoke all on function public.is_admin() from public;
 grant execute on function public.is_admin() to authenticated;
 
 create or replace function public.touch_updated_at()
-returns trigger language plpgsql as $$
+returns trigger language plpgsql set search_path = public as $$
 begin new.updated_at = now(); return new; end;
 $$;
 create trigger bookings_touch before update on public.bookings
   for each row execute function public.touch_updated_at();
+
+-- New projects don't grant table access to API roles by default
+grant usage on schema public to anon, authenticated, service_role;
+grant all on table public.bookings, public.admins to service_role;
+grant select, insert, update on table public.bookings to authenticated;
+grant select on table public.admins to authenticated;
