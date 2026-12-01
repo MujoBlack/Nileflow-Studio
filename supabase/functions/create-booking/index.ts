@@ -1,14 +1,13 @@
 // Nile Flow House: create a booking request and email the studio + customer.
 //
 // Secrets (Supabase dashboard > Edge Functions > Secrets):
-//   GMAIL_USER          Gmail address that sends the emails (bookingsslfiq@gmail.com)
-//   GMAIL_APP_PASSWORD  16-character Google app password for that account
-//   NOTIFY_EMAIL        where every booking is sent (comma-separated for several);
-//                       defaults to GMAIL_USER
+//   RESEND_API_KEY   Resend API key
+//   NOTIFY_EMAIL     where every booking is sent (comma-separated for several)
+//   FROM_EMAIL       sender on the Resend-verified domain mail.nileflowhouse.com,
+//                    default "Nile Flow House <bookings@mail.nileflowhouse.com>"
 // SUPABASE_URL and SUPABASE_SERVICE_ROLE_KEY are provided automatically.
 
 import { createClient } from "npm:@supabase/supabase-js@2.45.4";
-import nodemailer from "npm:nodemailer@6.9.16";
 
 // Keep in sync with src/mocks/sessions.ts and src/lib/booking.ts
 const SESSIONS: Record<string, { name: string; rate: number }> = {
@@ -66,28 +65,15 @@ function todayInZurich() {
 }
 
 async function sendEmail(to: string[], subject: string, html: string, replyTo?: string) {
-  const user = Deno.env.get("GMAIL_USER");
-  const pass = Deno.env.get("GMAIL_APP_PASSWORD");
-  if (!user || !pass || to.length === 0) return { ok: false, error: "email not configured" };
-  try {
-    // Supabase blocks ports 25 and 587, so use Gmail's SSL port 465
-    const transport = nodemailer.createTransport({
-      host: "smtp.gmail.com",
-      port: 465,
-      secure: true,
-      auth: { user, pass: pass.replace(/\s/g, "") },
-    });
-    await transport.sendMail({
-      from: `Nile Flow House <${user}>`,
-      to: to.join(", "),
-      subject,
-      html,
-      replyTo,
-    });
-    return { ok: true };
-  } catch (err) {
-    return { ok: false, error: String(err) };
-  }
+  const key = Deno.env.get("RESEND_API_KEY");
+  const from = Deno.env.get("FROM_EMAIL") ?? "Nile Flow House <bookings@mail.nileflowhouse.com>";
+  if (!key || to.length === 0) return { ok: false, error: "email not configured" };
+  const res = await fetch("https://api.resend.com/emails", {
+    method: "POST",
+    headers: { Authorization: `Bearer ${key}`, "Content-Type": "application/json" },
+    body: JSON.stringify({ from, to, subject, html, reply_to: replyTo }),
+  });
+  return { ok: res.ok, error: res.ok ? undefined : await res.text() };
 }
 
 Deno.serve(async (req) => {
@@ -194,7 +180,7 @@ Deno.serve(async (req) => {
     .map(([k, v]) => `<tr><td style="color:#666">${esc(k)}</td><td><b>${esc(v)}</b></td></tr>`)
     .join("")}</table>`;
 
-  const notify = (Deno.env.get("NOTIFY_EMAIL") || Deno.env.get("GMAIL_USER") || "")
+  const notify = (Deno.env.get("NOTIFY_EMAIL") || "bookingsslfiq@gmail.com")
     .split(",")
     .map((s) => s.trim())
     .filter(Boolean);
