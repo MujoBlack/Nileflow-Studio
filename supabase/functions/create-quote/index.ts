@@ -132,7 +132,7 @@ Deno.serve(async (req) => {
 
   const customer = await sendEmail(
     [email],
-    `We got your project: ${ref}`,
+    `Thanks, we got your project details`,
     shell("We got your project", `Hi ${esc(name.split(/\s+/)[0])}, thanks for the details. We'll listen first and reply with a fixed price, usually within one working day.`,
       rows.filter(([k]) => ["Reference", "Service", "Songs / minutes", "Deadline", "Budget"].includes(k)),
       `Need to add something? Just reply to this email.<br>Nile Flow House &middot; <a href="${SITE}" style="color:#5EC4B6;">nileflowhouse.com</a>`),

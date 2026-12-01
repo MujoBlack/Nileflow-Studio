@@ -3,7 +3,7 @@ import { Card } from "@/pages/admin/components/ui";
 
 export default function TeamPanel({ admins, me }: { admins: AdminMember[]; me: string }) {
   return (
-    <div className="grid grid-cols-1 gap-5 lg:grid-cols-[1fr_340px]">
+    <div className="max-w-[760px]">
       <Card title="Who can sign in">
         <ul className="divide-y divide-white/[0.08]">
           {admins.map((a) => (
@@ -18,11 +18,6 @@ export default function TeamPanel({ admins, me }: { admins: AdminMember[]; me: s
             </li>
           ))}
         </ul>
-      </Card>
-      <Card title="Adding someone">
-        <p className="text-[12.5px] leading-relaxed text-foreground-700">
-          Every admin has full access, so only add people you trust. Ask Claude in this project to add a new team member with their email and display name, and they'll get a sign-in.
-        </p>
       </Card>
     </div>
   );
