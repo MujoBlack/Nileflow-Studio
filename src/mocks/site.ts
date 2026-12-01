@@ -6,7 +6,7 @@ export const siteInfo = {
   addressLine1: "Dolderstrasse 71",
   addressLine2: "8032 Zürich",
   addressFull: "Dolderstrasse 71, 8032 Zürich, Switzerland",
-  email: "bookingsslfiq@gmail.com",
+  email: "bookings@nileflowhouse.com",
   phone: "+41 79 513 70 64",
   phoneHref: "+41795137064",
   whatsapp: "+41 79 513 70 64",
@@ -54,7 +54,7 @@ export const legalCopy = {
     body: [
       "We collect the details you give us when you book a session or send a project enquiry: your name, email address, phone number and anything you choose to write about your project.",
       "We use them only to confirm and run your session, and to answer your enquiry. We do not sell your details or share them for advertising.",
-      "We don't take payments online. Ask us at bookingsslfiq@gmail.com if you want your details removed.",
+      "We don't take payments online. Ask us at bookings@nileflowhouse.com if you want your details removed.",
     ],
   },
   terms: {

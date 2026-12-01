@@ -3,6 +3,7 @@
 // Secrets (Supabase dashboard > Edge Functions > Secrets):
 //   RESEND_API_KEY   Resend API key
 //   NOTIFY_EMAIL     where every booking is sent (comma-separated for several)
+//   REPLY_TO_EMAIL   where customers' replies go, default bookings@nileflowhouse.com
 //   FROM_EMAIL       sender on the Resend-verified domain mail.nileflowhouse.com,
 //                    default "Nile Flow House <bookings@mail.nileflowhouse.com>"
 // SUPABASE_URL and SUPABASE_SERVICE_ROLE_KEY are provided automatically.
@@ -355,7 +356,7 @@ Deno.serve(async (req) => {
       extras: extras.map((id) => EXTRAS[id].name).join(", ") || "None",
       total,
     }),
-    notify[0],
+    Deno.env.get("REPLY_TO_EMAIL") || "bookings@nileflowhouse.com",
   );
   if (!customerMail.ok) console.error("customer email failed", customerMail.error);
 
