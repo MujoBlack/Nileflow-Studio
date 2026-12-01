@@ -131,6 +131,15 @@ export async function isAdmin(session: AdminSession): Promise<boolean> {
   return rows.length > 0;
 }
 
+/** The signed-in admin's display name from public.admins.name, or null when none is set. */
+export async function adminName(session: AdminSession): Promise<string | null> {
+  const rows = (await rest(
+    session,
+    `admins?select=name&email=ilike.${encodeURIComponent(session.email)}&limit=1`,
+  )) as { name: string | null }[];
+  return rows[0]?.name?.trim() || null;
+}
+
 export async function fetchBookings(session: AdminSession): Promise<AdminBooking[]> {
   return (await rest(
     session,

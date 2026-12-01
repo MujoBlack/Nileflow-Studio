@@ -4,6 +4,7 @@ import Icon from "@/components/base/Icon";
 import {
   fetchBookings,
   isAdmin,
+  adminName,
   loadSession,
   signIn,
   signOut,
@@ -273,6 +274,7 @@ export default function Admin() {
   const [bookings, setBookings] = useState<AdminBooking[] | null>(null);
   const [error, setError] = useState("");
   const [filter, setFilter] = useState<Filter>("upcoming");
+  const [name, setName] = useState<string | null>(null);
 
   const load = useCallback(async (s: AdminSession) => {
     setError("");
@@ -286,7 +288,11 @@ export default function Admin() {
   useEffect(() => {
     if (!session) return;
     isAdmin(session)
-      .then((ok) => (ok ? load(session) : Promise.reject()))
+      .then((ok) => {
+        if (!ok) return Promise.reject();
+        adminName(session).then(setName).catch(() => setName(null));
+        return load(session);
+      })
       .catch(() => {
         signOut(session);
         setSession(null);
@@ -333,7 +339,7 @@ export default function Admin() {
             <h1 className="headline mt-2 text-[clamp(1.6rem,3.4vw,2.3rem)] text-foreground-950">
               Real <em>bookings.</em>
             </h1>
-            <p className="mt-2 text-[12px] text-foreground-600">Signed in as {session.email}</p>
+            <p className="mt-2 text-[12px] text-foreground-600">Signed in as {name ?? session.email}</p>
           </div>
           <div className="flex flex-wrap gap-2">
             <button type="button" onClick={() => load(session)}
@@ -341,7 +347,7 @@ export default function Admin() {
               <Icon name="ri-refresh-line" className="text-sm" />
               Refresh
             </button>
-            <button type="button" onClick={() => { signOut(session); setSession(null); setBookings(null); }}
+            <button type="button" onClick={() => { signOut(session); setSession(null); setBookings(null); setName(null); }}
               className="inline-flex cursor-pointer items-center gap-2 rounded-pill border border-white/[0.12] px-4 py-2 text-[11px] uppercase tracking-[0.12em] text-foreground-700 transition-colors hover:bg-background-100">
               <Icon name="ri-logout-box-line" className="text-sm" />
               Sign out
