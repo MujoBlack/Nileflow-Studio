@@ -410,6 +410,14 @@ Deno.serve(async (req) => {
     { auth: { persistSession: false } },
   );
 
+  // Banned customers (Customers and bans in /admin) can't book online.
+  const phoneDigits = phone.replace(/\D/g, "");
+  const { data: blocked } = await supabase.from("blocked_contacts").select("email, phone");
+  if ((blocked ?? []).some((b) =>
+    (b.email && b.email.toLowerCase() === email.toLowerCase()) ||
+    (b.phone && b.phone.replace(/\D/g, "") === phoneDigits)
+  )) return json({ error: "We can't take this booking online. Please call the studio." }, 403);
+
   let ref = "";
   let inserted: { ref: string; manage_key: string } | null = null;
   for (let attempt = 0; attempt < 5 && !inserted; attempt += 1) {

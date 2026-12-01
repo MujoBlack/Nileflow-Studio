@@ -150,7 +150,7 @@ export async function fetchBookings(session: AdminSession): Promise<AdminBooking
 export async function updateBooking(
   session: AdminSession,
   id: string,
-  patch: Partial<Pick<AdminBooking, "status" | "payment">>,
+  patch: Partial<Pick<AdminBooking, "status" | "payment" | "notes" | "day" | "start_hour" | "hours">>,
 ): Promise<AdminBooking> {
   const rows = (await rest(session, `bookings?id=eq.${encodeURIComponent(id)}`, {
     method: "PATCH",
@@ -158,4 +158,120 @@ export async function updateBooking(
     body: JSON.stringify(patch),
   })) as AdminBooking[];
   return rows[0];
+}
+
+/* ------------------------------------------------------------------ *
+ * Dashboard data: new bookings, holds, quotes, bans, team
+ * ------------------------------------------------------------------ */
+
+export type NewBooking = Pick<
+  AdminBooking,
+  "session_id" | "session_name" | "day" | "start_hour" | "hours" | "extras" | "total_chf" | "status" | "payment" | "name" | "email" | "phone"
+> & Partial<Pick<AdminBooking, "project" | "notes" | "first_time">>;
+
+/** Adds a booking or studio hold. Overlaps are refused by the database (status 409). */
+export async function createAdminBooking(session: AdminSession, input: NewBooking): Promise<AdminBooking> {
+  const prefix = input.payment === "admin_hold" ? "HOLD" : "NF";
+  let lastError: unknown = null;
+  for (let attempt = 0; attempt < 4; attempt += 1) {
+    const ref = `${prefix}-${1000 + Math.floor(Math.random() * 9000)}`;
+    try {
+      const rows = (await rest(session, "bookings", {
+        method: "POST",
+        headers: { Prefer: "return=representation" },
+        body: JSON.stringify({ ...input, ref }),
+      })) as AdminBooking[];
+      return rows[0];
+    } catch (e) {
+      lastError = e;
+      if (!(e instanceof Error) || !e.message.includes("(409)")) break;
+      // 409 is either a duplicate ref (retry) or an overlap (stop and report)
+      if (await overlaps(session, input.day, input.start_hour, input.hours)) {
+        throw new Error("That time overlaps another booking or hold.");
+      }
+    }
+  }
+  throw lastError instanceof Error ? lastError : new Error("Couldn't save that booking.");
+}
+
+async function overlaps(session: AdminSession, day: string, start: number, hours: number) {
+  const rows = (await rest(
+    session,
+    `bookings?select=start_hour,hours&day=eq.${day}&status=in.(requested,confirmed)`,
+  )) as { start_hour: number; hours: number }[];
+  return rows.some((r) => start < r.start_hour + r.hours && r.start_hour < start + hours);
+}
+
+export async function deleteBooking(session: AdminSession, id: string) {
+  await rest(session, `bookings?id=eq.${encodeURIComponent(id)}`, { method: "DELETE" });
+}
+
+export type QuoteStatus = "new" | "replied" | "won" | "archived";
+export interface AdminQuote {
+  id: string;
+  ref: string;
+  service: string | null;
+  name: string;
+  email: string;
+  phone: string | null;
+  amount: string | null;
+  deadline: string | null;
+  files_link: string | null;
+  references_: string | null;
+  budget: string | null;
+  message: string | null;
+  status: QuoteStatus;
+  created_at: string;
+}
+
+export async function fetchQuotes(session: AdminSession): Promise<AdminQuote[]> {
+  return (await rest(session, "quotes?select=*&order=created_at.desc&limit=500")) as AdminQuote[];
+}
+
+export async function updateQuote(session: AdminSession, id: string, status: QuoteStatus): Promise<AdminQuote> {
+  const rows = (await rest(session, `quotes?id=eq.${encodeURIComponent(id)}`, {
+    method: "PATCH",
+    headers: { Prefer: "return=representation" },
+    body: JSON.stringify({ status }),
+  })) as AdminQuote[];
+  return rows[0];
+}
+
+export interface BlockedContact {
+  id: string;
+  email: string | null;
+  phone: string | null;
+  reason: string | null;
+  blocked_by: string | null;
+  created_at: string;
+}
+
+export async function fetchBlocked(session: AdminSession): Promise<BlockedContact[]> {
+  return (await rest(session, "blocked_contacts?select=*&order=created_at.desc")) as BlockedContact[];
+}
+
+export async function blockContact(
+  session: AdminSession,
+  input: { email: string | null; phone: string | null; reason: string | null; blocked_by: string },
+): Promise<BlockedContact> {
+  const rows = (await rest(session, "blocked_contacts", {
+    method: "POST",
+    headers: { Prefer: "return=representation" },
+    body: JSON.stringify(input),
+  })) as BlockedContact[];
+  return rows[0];
+}
+
+export async function unblockContact(session: AdminSession, id: string) {
+  await rest(session, `blocked_contacts?id=eq.${encodeURIComponent(id)}`, { method: "DELETE" });
+}
+
+export interface AdminMember {
+  email: string;
+  name: string | null;
+  created_at: string;
+}
+
+export async function fetchAdmins(session: AdminSession): Promise<AdminMember[]> {
+  return (await rest(session, "admins?select=email,name,created_at&order=created_at")) as AdminMember[];
 }

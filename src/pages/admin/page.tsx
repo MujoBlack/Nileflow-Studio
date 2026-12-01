@@ -1,62 +1,81 @@
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import type { FormEvent } from "react";
 import Icon from "@/components/base/Icon";
 import {
-  fetchBookings,
-  isAdmin,
   adminName,
+  blockContact,
+  createAdminBooking,
+  deleteBooking,
+  fetchAdmins,
+  fetchBlocked,
+  fetchBookings,
+  fetchQuotes,
+  isAdmin,
   loadSession,
   signIn,
   signOut,
+  unblockContact,
   updateBooking,
+  updateQuote,
 } from "@/lib/adminApi";
-import type { AdminBooking, AdminSession, BookingPayment, BookingStatus } from "@/lib/adminApi";
+import type { AdminBooking, AdminMember, AdminQuote, AdminSession, BlockedContact, NewBooking, QuoteStatus } from "@/lib/adminApi";
+import OverviewPanel from "@/pages/admin/components/OverviewPanel";
+import CalendarPanel from "@/pages/admin/components/CalendarPanel";
+import ReservePanel from "@/pages/admin/components/ReservePanel";
+import type { ReservePrefill } from "@/pages/admin/components/ReservePanel";
+import BookingsPanel from "@/pages/admin/components/BookingsPanel";
+import type { BookingFilter } from "@/pages/admin/components/BookingsPanel";
+import type { BookingPatch } from "@/pages/admin/components/BookingCard";
+import QuotesPanel from "@/pages/admin/components/QuotesPanel";
+import PaymentsPanel from "@/pages/admin/components/PaymentsPanel";
+import CustomersPanel from "@/pages/admin/components/CustomersPanel";
+import TeamPanel from "@/pages/admin/components/TeamPanel";
+import PricesPanel from "@/pages/admin/components/PricesPanel";
+import { isHold, isLive, todayZurich } from "@/pages/admin/components/ui";
 
 const inputClass =
   "mt-2 w-full box-border rounded-[10px] border border-white/[0.12] bg-background-100 px-3.5 py-3 text-sm text-foreground-950 placeholder:text-foreground-500 focus:border-primary-500 focus:outline-none";
 
-const FILTERS = [
-  { id: "upcoming", label: "Upcoming" },
-  { id: "requested", label: "To confirm" },
-  { id: "past", label: "Past" },
-  { id: "cancelled", label: "Cancelled" },
-  { id: "all", label: "All" },
-] as const;
-type Filter = (typeof FILTERS)[number]["id"];
+const TAB_GROUPS = [
+  {
+    label: "Studio",
+    tabs: [
+      { id: "overview", label: "Overview", icon: "ri-dashboard-line" },
+      { id: "calendar", label: "Calendar", icon: "ri-calendar-2-line" },
+      { id: "reserve", label: "New booking or hold", icon: "ri-calendar-event-line" },
+      { id: "bookings", label: "Bookings", icon: "ri-list-check-2" },
+      { id: "quotes", label: "Quote requests", icon: "ri-mail-line" },
+    ],
+  },
+  {
+    label: "Money and people",
+    tabs: [
+      { id: "payments", label: "Payments", icon: "ri-wallet-3-line" },
+      { id: "customers", label: "Customers and bans", icon: "ri-user-voice-line" },
+    ],
+  },
+  {
+    label: "Setup",
+    tabs: [
+      { id: "team", label: "Team", icon: "ri-team-line" },
+      { id: "prices", label: "Prices and hours", icon: "ri-price-tag-3-line" },
+    ],
+  },
+];
+const TABS = TAB_GROUPS.flatMap((g) => g.tabs);
+type Tab = (typeof TABS)[number]["id"];
 
-const STATUS_STYLE: Record<BookingStatus, string> = {
-  requested: "border-amber-300/40 bg-amber-300/10 text-amber-200",
-  confirmed: "border-primary-500/40 bg-primary-500/10 text-primary-500",
-  completed: "border-white/15 bg-white/5 text-foreground-700",
-  cancelled: "border-rose-400/40 bg-rose-400/10 text-rose-300",
+const HEADINGS: Record<string, [string, string]> = {
+  overview: ["Today at", "the studio."],
+  calendar: ["The", "week."],
+  reserve: ["Hold the", "room."],
+  bookings: ["All", "bookings."],
+  quotes: ["Quote", "requests."],
+  payments: ["Money", "in."],
+  customers: ["Customers and", "bans."],
+  team: ["Who has", "access."],
+  prices: ["Rates and", "hours."],
 };
-const STATUS_LABEL: Record<BookingStatus, string> = {
-  requested: "To confirm",
-  confirmed: "Confirmed",
-  completed: "Done",
-  cancelled: "Cancelled",
-};
-const PAYMENT_LABEL: Record<BookingPayment, string> = {
-  on_site: "Pays at the studio",
-  paid_cash: "Paid cash",
-  paid_twint: "Paid TWINT",
-  admin_hold: "Studio hold",
-};
-
-function todayZurich() {
-  return new Intl.DateTimeFormat("en-CA", { timeZone: "Europe/Zurich" }).format(new Date());
-}
-const hh = (h: number) => `${String(h).padStart(2, "0")}:00`;
-function prettyDay(iso: string) {
-  const [y, m, d] = iso.split("-").map(Number);
-  return new Date(Date.UTC(y, m - 1, d, 12)).toLocaleDateString("en-GB", {
-    weekday: "short",
-    day: "numeric",
-    month: "short",
-    year: "numeric",
-    timeZone: "UTC",
-  });
-}
 
 function Login({ onSignedIn }: { onSignedIn: (s: AdminSession) => void }) {
   const [email, setEmail] = useState("");
@@ -139,149 +158,42 @@ function Login({ onSignedIn }: { onSignedIn: (s: AdminSession) => void }) {
   );
 }
 
-function BookingCard({
-  booking,
-  onUpdate,
-}: {
-  booking: AdminBooking;
-  onUpdate: (patch: Partial<Pick<AdminBooking, "status" | "payment">>) => Promise<void>;
-}) {
-  const [busy, setBusy] = useState(false);
-  const [confirmCancel, setConfirmCancel] = useState(false);
-  const run = async (patch: Partial<Pick<AdminBooking, "status" | "payment">>) => {
-    setBusy(true);
-    try {
-      await onUpdate(patch);
-    } finally {
-      setBusy(false);
-      setConfirmCancel(false);
-    }
-  };
-  const phoneDigits = booking.phone.replace(/\D/g, "");
-  const btn =
-    "cursor-pointer whitespace-nowrap rounded-pill border px-3.5 py-1.5 text-[11px] uppercase tracking-[0.1em] transition-colors disabled:cursor-not-allowed disabled:opacity-50";
-
-  return (
-    <li className="rounded-card border border-white/[0.08] bg-background-100 p-5">
-      <div className="flex flex-wrap items-start justify-between gap-3">
-        <div className="min-w-0">
-          <p className="font-display text-[15px] uppercase tracking-[0.04em] text-foreground-950">
-            {prettyDay(booking.day)} · {hh(booking.start_hour)}–{hh(booking.start_hour + booking.hours)}
-          </p>
-          <p className="mt-1 text-[13px] text-foreground-700">
-            {booking.session_name} · {booking.hours} h
-            {booking.extras.length > 0 && ` · + ${booking.extras.join(", ")}`}
-          </p>
-        </div>
-        <div className="flex items-center gap-2">
-          <span className={`rounded-pill border px-2.5 py-1 text-[10.5px] uppercase tracking-[0.12em] ${STATUS_STYLE[booking.status]}`}>
-            {STATUS_LABEL[booking.status]}
-          </span>
-          <span className="font-display text-[15px] text-foreground-950">CHF {booking.total_chf}</span>
-        </div>
-      </div>
-
-      <div className="mt-4 grid gap-x-6 gap-y-1.5 text-[13px] text-foreground-800 sm:grid-cols-2">
-        <p>
-          <span className="text-foreground-500">Name </span>
-          {booking.name}
-          {booking.first_time === "yes" && <span className="ml-2 text-[11px] text-primary-500">first time</span>}
-        </p>
-        <p className="truncate">
-          <span className="text-foreground-500">Email </span>
-          <a href={`mailto:${booking.email}`} className="hover:text-primary-500">{booking.email}</a>
-        </p>
-        <p>
-          <span className="text-foreground-500">Phone </span>
-          <a href={`tel:${booking.phone.replace(/\s/g, "")}`} className="hover:text-primary-500">{booking.phone}</a>
-          {phoneDigits && (
-            <a href={`https://wa.me/${phoneDigits}`} target="_blank" rel="noreferrer" className="ml-2 text-primary-500">
-              WhatsApp
-            </a>
-          )}
-        </p>
-        <p>
-          <span className="text-foreground-500">Ref </span>
-          {booking.ref} · <span className="text-foreground-600">{PAYMENT_LABEL[booking.payment]}</span>
-        </p>
-        {booking.project && (
-          <p className="sm:col-span-2">
-            <span className="text-foreground-500">Project </span>
-            {booking.project}
-          </p>
-        )}
-        {booking.notes && (
-          <p className="whitespace-pre-line sm:col-span-2">
-            <span className="text-foreground-500">Notes </span>
-            {booking.notes}
-          </p>
-        )}
-        <p className="text-[11.5px] text-foreground-500 sm:col-span-2">
-          Booked {new Date(booking.created_at).toLocaleString("en-GB", { timeZone: "Europe/Zurich", dateStyle: "medium", timeStyle: "short" })}
-        </p>
-      </div>
-
-      <div className="mt-4 flex flex-wrap gap-2 border-t border-white/[0.06] pt-4">
-        {booking.status === "requested" && (
-          <button type="button" disabled={busy} onClick={() => run({ status: "confirmed" })}
-            className={`${btn} border-primary-500 bg-primary-500 text-background-50 hover:bg-primary-400`}>
-            Confirm
-          </button>
-        )}
-        {booking.status === "confirmed" && (
-          <button type="button" disabled={busy} onClick={() => run({ status: "completed" })}
-            className={`${btn} border-white/[0.15] text-foreground-800 hover:border-primary-500/60`}>
-            Mark done
-          </button>
-        )}
-        {booking.status !== "cancelled" && booking.payment === "on_site" && (
-          <>
-            <button type="button" disabled={busy} onClick={() => run({ payment: "paid_cash" })}
-              className={`${btn} border-white/[0.15] text-foreground-800 hover:border-primary-500/60`}>
-              Paid cash
-            </button>
-            <button type="button" disabled={busy} onClick={() => run({ payment: "paid_twint" })}
-              className={`${btn} border-white/[0.15] text-foreground-800 hover:border-primary-500/60`}>
-              Paid TWINT
-            </button>
-          </>
-        )}
-        {(booking.status === "requested" || booking.status === "confirmed") &&
-          (confirmCancel ? (
-            <>
-              <button type="button" disabled={busy} onClick={() => run({ status: "cancelled" })}
-                className={`${btn} border-rose-400 bg-rose-400/15 text-rose-200`}>
-                Yes, cancel it
-              </button>
-              <button type="button" onClick={() => setConfirmCancel(false)}
-                className={`${btn} border-white/[0.15] text-foreground-700`}>
-                Keep
-              </button>
-            </>
-          ) : (
-            <button type="button" disabled={busy} onClick={() => setConfirmCancel(true)}
-              className={`${btn} border-white/[0.15] text-foreground-600 hover:border-rose-400/60 hover:text-rose-300`}>
-              Cancel booking
-            </button>
-          ))}
-      </div>
-    </li>
-  );
-}
 
 export default function Admin() {
   const [session, setSession] = useState<AdminSession | null>(() => loadSession());
-  const [bookings, setBookings] = useState<AdminBooking[] | null>(null);
-  const [error, setError] = useState("");
-  const [filter, setFilter] = useState<Filter>("upcoming");
   const [name, setName] = useState<string | null>(null);
+  const [tab, setTab] = useState<Tab>(() => {
+    const t = new URLSearchParams(window.location.search).get("tab");
+    return (TABS.some((x) => x.id === t) ? t : "overview") as Tab;
+  });
+  const [bookings, setBookings] = useState<AdminBooking[] | null>(null);
+  const [quotes, setQuotes] = useState<AdminQuote[]>([]);
+  const [blocked, setBlocked] = useState<BlockedContact[]>([]);
+  const [admins, setAdmins] = useState<AdminMember[]>([]);
+  const [error, setError] = useState("");
+  const [filter, setFilter] = useState<BookingFilter>("upcoming");
+  const [focus, setFocus] = useState<string | null>(null);
+  const [prefill, setPrefill] = useState<ReservePrefill | null>(null);
+  const [loading, setLoading] = useState(false);
 
   const load = useCallback(async (s: AdminSession) => {
     setError("");
+    setLoading(true);
     try {
-      setBookings(await fetchBookings(s));
+      const [b, q, bl, ad] = await Promise.all([
+        fetchBookings(s),
+        fetchQuotes(s).catch(() => [] as AdminQuote[]),
+        fetchBlocked(s).catch(() => [] as BlockedContact[]),
+        fetchAdmins(s).catch(() => [] as AdminMember[]),
+      ]);
+      setBookings(b);
+      setQuotes(q);
+      setBlocked(bl);
+      setAdmins(ad);
     } catch {
-      setError("Couldn't load bookings. Sign in again if this keeps happening.");
+      setError("Couldn't load the studio data. Sign in again if this keeps happening.");
+    } finally {
+      setLoading(false);
     }
   }, []);
 
@@ -299,91 +211,199 @@ export default function Admin() {
       });
   }, [session, load]);
 
-  const today = todayZurich();
-  const shown = useMemo(() => {
-    const list = bookings ?? [];
-    const live = (b: AdminBooking) => b.status === "requested" || b.status === "confirmed";
-    switch (filter) {
-      case "upcoming":
-        return list.filter((b) => b.day >= today && live(b)).reverse();
-      case "requested":
-        return list.filter((b) => b.status === "requested").reverse();
-      case "past":
-        return list.filter((b) => b.day < today && b.status !== "cancelled");
-      case "cancelled":
-        return list.filter((b) => b.status === "cancelled");
-      default:
-        return list;
-    }
-  }, [bookings, filter, today]);
+  // refresh every two minutes while the tab is open, so new bookings show up on their own
+  useEffect(() => {
+    if (!session) return;
+    const id = window.setInterval(() => {
+      if (document.visibilityState === "visible") load(session);
+    }, 120_000);
+    return () => window.clearInterval(id);
+  }, [session, load]);
 
-  const toConfirm = (bookings ?? []).filter((b) => b.status === "requested").length;
+  const go = (t: string) => {
+    setTab(t as Tab);
+    setFocus(null);
+    const url = new URL(window.location.href);
+    url.searchParams.set("tab", t);
+    window.history.replaceState(null, "", url);
+    window.scrollTo({ top: 0 });
+  };
 
   if (!session) return <Login onSignedIn={setSession} />;
 
-  const update = async (id: string, patch: Partial<Pick<AdminBooking, "status" | "payment">>) => {
+  const me = { name: name ?? session.email.split("@")[0], email: session.email };
+  const all = bookings ?? [];
+  const toConfirm = all.filter((b) => b.status === "requested" && !isHold(b)).length;
+  const newQuotes = quotes.filter((q) => q.status === "new").length;
+  const today = todayZurich();
+  const owed = all.filter((b) => !isHold(b) && b.status !== "cancelled" && b.day < today && b.payment === "on_site").length;
+  const badge: Record<string, number> = { bookings: toConfirm, quotes: newQuotes, payments: owed };
+
+  const replaceBooking = (row: AdminBooking) => setBookings((prev) => (prev ?? []).map((b) => (b.id === row.id ? row : b)));
+  const update = async (id: string, patch: BookingPatch) => {
     try {
-      const row = await updateBooking(session, id, patch);
-      setBookings((prev) => (prev ?? []).map((b) => (b.id === id ? row : b)));
+      replaceBooking(await updateBooking(session, id, patch));
     } catch {
       setError("That change didn't save. Refresh and try again.");
     }
   };
+  const remove = async (id: string) => {
+    try {
+      await deleteBooking(session, id);
+      setBookings((prev) => (prev ?? []).filter((b) => b.id !== id));
+    } catch {
+      setError("Couldn't remove that. Refresh and try again.");
+    }
+  };
+  const create = async (input: NewBooking) => {
+    const row = await createAdminBooking(session, input);
+    setBookings((prev) => [row, ...(prev ?? [])].sort((a, b) => (b.day + String(b.start_hour).padStart(2, "0")).localeCompare(a.day + String(a.start_hour).padStart(2, "0"))));
+    return row;
+  };
+  const setQuoteStatus = async (id: string, status: QuoteStatus) => {
+    try {
+      const row = await updateQuote(session, id, status);
+      setQuotes((prev) => prev.map((q) => (q.id === id ? row : q)));
+    } catch {
+      setError("That change didn't save. Refresh and try again.");
+    }
+  };
+  const block = async (input: { email: string | null; phone: string | null; reason: string | null }) => {
+    const row = await blockContact(session, { ...input, blocked_by: me.name });
+    setBlocked((prev) => [row, ...prev]);
+  };
+  const unblock = async (id: string) => {
+    try {
+      await unblockContact(session, id);
+      setBlocked((prev) => prev.filter((b) => b.id !== id));
+    } catch {
+      setError("Couldn't unban. Refresh and try again.");
+    }
+  };
+  const signOutNow = () => {
+    signOut(session);
+    setSession(null);
+    setBookings(null);
+    setName(null);
+  };
+
+  const [lead, accent] = HEADINGS[tab];
+  const nextLive = all.filter((b) => isLive(b) && b.day >= today).length;
 
   return (
     <div className="min-h-screen bg-background-50">
-      <div className="mx-auto w-full max-w-[1000px] px-5 py-8 md:px-8 lg:py-12">
-        <div className="flex flex-wrap items-end justify-between gap-4">
-          <div>
-            <p className="text-[11px] uppercase tracking-[0.2em] text-primary-500">Studio admin</p>
-            <h1 className="headline mt-2 text-[clamp(1.6rem,3.4vw,2.3rem)] text-foreground-950">
-              Real <em>bookings.</em>
-            </h1>
-            <p className="mt-2 text-[12px] text-foreground-600">Signed in as {name ?? session.email}</p>
-          </div>
-          <div className="flex flex-wrap gap-2">
-            <button type="button" onClick={() => load(session)}
-              className="inline-flex cursor-pointer items-center gap-2 rounded-pill border border-white/[0.12] px-4 py-2 text-[11px] uppercase tracking-[0.12em] text-foreground-700 transition-colors hover:bg-background-100">
-              <Icon name="ri-refresh-line" className="text-sm" />
-              Refresh
-            </button>
-            <button type="button" onClick={() => { signOut(session); setSession(null); setBookings(null); setName(null); }}
-              className="inline-flex cursor-pointer items-center gap-2 rounded-pill border border-white/[0.12] px-4 py-2 text-[11px] uppercase tracking-[0.12em] text-foreground-700 transition-colors hover:bg-background-100">
-              <Icon name="ri-logout-box-line" className="text-sm" />
-              Sign out
+      <div className="mx-auto flex w-full max-w-[1440px] flex-col lg:flex-row">
+        <aside className="shrink-0 border-b border-white/[0.08] lg:sticky lg:top-0 lg:flex lg:h-screen lg:w-[252px] lg:flex-col lg:border-b-0 lg:border-r">
+          <div className="flex items-center justify-between gap-2.5 px-5 py-5">
+            <a href="/" className="flex items-center gap-2.5">
+              <span className="flex h-8 w-8 items-center justify-center rounded-full border border-white/10 bg-background-100">
+                <Icon name="ri-water-flash-line" className="text-sm text-primary-500" />
+              </span>
+              <span className="font-heading text-[14px] font-semibold text-foreground-950">Studio admin</span>
+            </a>
+            <button type="button" onClick={signOutNow} aria-label="Sign out"
+              className="flex h-8 w-8 cursor-pointer items-center justify-center rounded-full text-foreground-600 hover:bg-background-100 hover:text-foreground-950 lg:hidden">
+              <Icon name="ri-logout-box-line" className="text-base" />
             </button>
           </div>
-        </div>
 
-        <div className="mt-7 flex flex-wrap gap-2" role="tablist">
-          {FILTERS.map((f) => (
-            <button key={f.id} type="button" role="tab" aria-selected={filter === f.id} onClick={() => setFilter(f.id)}
-              className={`cursor-pointer rounded-pill border px-4 py-2 text-[11.5px] uppercase tracking-[0.1em] transition-colors ${
-                filter === f.id
-                  ? "border-primary-500 bg-primary-500/[0.12] text-primary-500"
-                  : "border-white/[0.12] text-foreground-700 hover:border-primary-500/50"
-              }`}>
-              {f.label}
-              {f.id === "requested" && toConfirm > 0 && <span className="ml-1.5 text-amber-200">{toConfirm}</span>}
-            </button>
-          ))}
-        </div>
-
-        {error && <p className="mt-5 text-[13px] text-rose-400">{error}</p>}
-
-        {bookings === null ? (
-          <p className="mt-8 text-[13px] text-foreground-600">Loading bookings…</p>
-        ) : shown.length === 0 ? (
-          <p className="mt-8 rounded-card border border-white/[0.08] bg-background-100 p-8 text-center text-[13px] text-foreground-600">
-            Nothing here yet.
-          </p>
-        ) : (
-          <ul className="mt-6 space-y-3">
-            {shown.map((b) => (
-              <BookingCard key={b.id} booking={b} onUpdate={(patch) => update(b.id, patch)} />
+          <nav aria-label="Admin sections" className="flex gap-1 overflow-x-auto px-3 pb-3 lg:flex-1 lg:flex-col lg:overflow-y-auto lg:pb-4">
+            {TAB_GROUPS.map((group) => (
+              <div key={group.label} className="contents lg:mb-3 lg:block">
+                <p className="hidden px-3 pb-1.5 pt-2 text-[9.5px] uppercase tracking-[0.18em] text-foreground-500 lg:block">{group.label}</p>
+                {group.tabs.map((item) => {
+                  const active = tab === item.id;
+                  return (
+                    <button key={item.id} type="button" onClick={() => go(item.id)} aria-current={active ? "page" : undefined}
+                      className={`flex shrink-0 cursor-pointer items-center gap-2.5 whitespace-nowrap rounded-[10px] px-3 py-2.5 text-[13px] transition-colors duration-200 lg:w-full ${
+                        active ? "bg-primary-500/[0.12] text-primary-500" : "text-foreground-700 hover:bg-background-100 hover:text-foreground-950"}`}>
+                      <Icon name={item.icon} className="text-base" />
+                      <span className="flex-1 text-left">{item.label}</span>
+                      {badge[item.id] > 0 && (
+                        <span className="flex h-[18px] min-w-[18px] items-center justify-center rounded-full bg-amber-400 px-1 text-[10px] font-semibold text-background-50">
+                          {badge[item.id]}
+                        </span>
+                      )}
+                    </button>
+                  );
+                })}
+              </div>
             ))}
-          </ul>
-        )}
+          </nav>
+
+          <div className="hidden border-t border-white/[0.08] px-4 py-4 lg:block">
+            <div className="flex items-center gap-3">
+              <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-primary-500/[0.14] font-display text-[13px] text-primary-500">
+                {me.name.charAt(0).toUpperCase()}
+              </span>
+              <div className="min-w-0 flex-1">
+                <p className="truncate text-[13px] text-foreground-950">{me.name}</p>
+                <p className="truncate text-[11px] text-foreground-600">{session.email}</p>
+              </div>
+              <button type="button" onClick={signOutNow} aria-label="Sign out"
+                className="flex h-8 w-8 cursor-pointer items-center justify-center rounded-full text-foreground-600 transition-colors hover:bg-background-100 hover:text-foreground-950">
+                <Icon name="ri-logout-box-line" className="text-base" />
+              </button>
+            </div>
+          </div>
+        </aside>
+
+        <main className="min-w-0 flex-1 px-5 py-8 md:px-8 lg:py-10">
+          <div className="flex flex-wrap items-end justify-between gap-4">
+            <div>
+              <p className="text-[11px] uppercase tracking-[0.2em] text-primary-500">
+                {tab === "overview" ? `Hi ${me.name}` : TABS.find((t) => t.id === tab)?.label}
+              </p>
+              <h1 className="headline mt-2 text-[clamp(1.6rem,3.4vw,2.3rem)] text-foreground-950">
+                {lead} <em>{accent}</em>
+              </h1>
+            </div>
+            <div className="flex flex-wrap items-center gap-2">
+              {tab !== "reserve" && (
+                <button type="button" onClick={() => { setPrefill(null); go("reserve"); }}
+                  className="inline-flex cursor-pointer items-center gap-2 whitespace-nowrap rounded-pill bg-primary-500 px-4 py-2 font-display text-[11px] uppercase tracking-[0.12em] text-background-50 transition-colors hover:bg-primary-400">
+                  <Icon name="ri-add-line" className="text-sm" />
+                  New booking or hold
+                </button>
+              )}
+              <button type="button" onClick={() => load(session)} disabled={loading}
+                className="inline-flex cursor-pointer items-center gap-2 whitespace-nowrap rounded-pill border border-white/[0.12] px-4 py-2 text-[11px] uppercase tracking-[0.12em] text-foreground-700 transition-colors hover:bg-background-100 disabled:opacity-50">
+                <Icon name="ri-refresh-line" className={`text-sm ${loading ? "animate-spin" : ""}`} />
+                Refresh
+              </button>
+            </div>
+          </div>
+
+          {error && <p className="mt-5 rounded-[10px] bg-rose-400/[0.08] px-3 py-2.5 text-[13px] text-rose-300">{error}</p>}
+
+          <div className="mt-7">
+            {bookings === null ? (
+              <p className="text-[13px] text-foreground-600">Loading the studio…</p>
+            ) : (
+              <>
+                {tab === "overview" && <OverviewPanel bookings={all} quotes={quotes} go={go} />}
+                {tab === "calendar" && (
+                  <CalendarPanel bookings={all}
+                    onPick={(day, hour) => { setPrefill({ day, hour }); go("reserve"); }}
+                    onOpen={(b) => { go("bookings"); setFocus(b.id); }} />
+                )}
+                {tab === "reserve" && <ReservePanel key={prefill ? `${prefill.day}-${prefill.hour}` : "new"} me={me} bookings={all} prefill={prefill} onCreate={create} />}
+                {tab === "bookings" && (
+                  <BookingsPanel bookings={all} filter={filter} focus={focus}
+                    setFilter={(f) => { setFilter(f); setFocus(null); }} onUpdate={update} onDelete={remove} />
+                )}
+                {tab === "quotes" && <QuotesPanel quotes={quotes} onStatus={setQuoteStatus} />}
+                {tab === "payments" && <PaymentsPanel bookings={all} onPaid={(id, payment) => update(id, { payment })} />}
+                {tab === "customers" && <CustomersPanel bookings={all} blocked={blocked} onBlock={block} onUnblock={unblock} />}
+                {tab === "team" && <TeamPanel admins={admins} me={session.email} />}
+                {tab === "prices" && <PricesPanel />}
+              </>
+            )}
+          </div>
+          {tab === "overview" && bookings !== null && nextLive === 0 && quotes.length === 0 && (
+            <p className="mt-8 text-[12px] text-foreground-500">Bookings from the website show up here the moment they're made. This page refreshes itself every two minutes.</p>
+          )}
+        </main>
       </div>
     </div>
   );
