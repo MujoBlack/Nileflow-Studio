@@ -1,4 +1,4 @@
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import {
   LENGTHS,
   formatHour,
@@ -7,6 +7,7 @@ import {
   isClosed,
   isPast,
   isStartTaken,
+  loadTakenSlots,
   startTimes,
   toISODate,
 } from "@/lib/booking";
@@ -56,6 +57,20 @@ export default function DateTimeStep({ draft, update, errors }: StepProps) {
       list.push(toISODate(new Date(view.getFullYear(), view.getMonth(), d, 12, 0, 0, 0)));
     }
     return list;
+  }, [view]);
+
+  // real availability for the month on screen
+  const [, setLoadedTick] = useState(0);
+  useEffect(() => {
+    const first = toISODate(startOfMonth(view));
+    const last = toISODate(new Date(view.getFullYear(), view.getMonth() + 1, 0, 12, 0, 0, 0));
+    let live = true;
+    loadTakenSlots(first, last)
+      .then(() => live && setLoadedTick((n) => n + 1))
+      .catch(() => {});
+    return () => {
+      live = false;
+    };
   }, [view]);
 
   const times = draft.date ? startTimes(draft.date, draft.hours) : [];

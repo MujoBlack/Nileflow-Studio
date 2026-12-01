@@ -109,12 +109,12 @@ export default function BookingSummary({
           </dd>
         </div>
         <div className="flex justify-between gap-3">
-          <dt className="text-primary-500">Deposit due now (30%)</dt>
-          <dd className="text-primary-500">{formatCHF(price.deposit)}</dd>
+          <dt className="text-primary-500">Paid online</dt>
+          <dd className="text-primary-500">{formatCHF(0)}</dd>
         </div>
         <div className="flex justify-between gap-3">
-          <dt className="text-foreground-600">Pay at the studio (70%)</dt>
-          <dd className="text-foreground-600">{formatCHF(price.onSite)}</dd>
+          <dt className="text-foreground-600">At the studio, cash or TWINT</dt>
+          <dd className="text-foreground-600">{formatCHF(price.total)}</dd>
         </div>
       </dl>
 

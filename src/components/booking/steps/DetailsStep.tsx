@@ -171,7 +171,7 @@ export default function DetailsStep({ draft, update, errors }: StepProps) {
           </span>
           <span className="text-[13px] leading-relaxed text-foreground-700">
             I accept the studio terms and the cancellation policy: free cancellation up to 48 hours
-            before the start time; inside 48 hours the deposit is kept.
+            before the start time.
           </span>
         </label>
         {errors.terms && <p className="mt-2 text-[12px] text-accent-500">{errors.terms}</p>}

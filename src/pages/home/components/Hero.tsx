@@ -9,7 +9,7 @@ const counters = [
   { value: "CHF 40", label: "Per hour, from" },
   { value: "5.0", label: "Google rating" },
   { value: "48h", label: "Free cancellation" },
-  { value: "30%", label: "Deposit to book" },
+  { value: "TWINT", label: "Or cash, at the studio" },
 ];
 
 export default function Hero() {
@@ -73,7 +73,7 @@ export default function Hero() {
             <Reveal delay={320}>
               <p className="mt-6 flex items-center gap-2 text-xs text-foreground-700">
                 <Icon name="ri-time-line" className="text-sm" />
-                Book online · 30% deposit · free cancellation up to 48 hours before
+                Book online · pay at the studio · free cancellation up to 48 hours before
               </p>
             </Reveal>
           </div>
