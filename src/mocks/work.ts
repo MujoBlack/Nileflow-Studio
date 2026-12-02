@@ -15,6 +15,18 @@ export interface Release {
 
 export const releases: Release[] = [
   {
+    id: "nf-04",
+    artist: "Jenva Eyo, Tee J",
+    title: "NICE TO SEE YOU",
+    role: "Recorded & produced",
+    year: "2026",
+    runtime: "Single",
+    spotify: "https://open.spotify.com/track/2KcaLRGhsq7MWYxWJAMSso",
+    coverTone: "from-primary-950 to-background-100",
+    spotifyTrackId: "2KcaLRGhsq7MWYxWJAMSso",
+    coverArt: "https://image-cdn-fa.spotifycdn.com/image/ab67616d00001e027b2214eb8880e9d88645b3bf",
+  },
+  {
     id: "nf-01",
     artist: "Selane",
     title: "BOX DYED",

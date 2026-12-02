@@ -38,7 +38,7 @@ export default function RecentWork() {
           description="Press play on any cover for a preview."
         />
 
-        <div className="mt-14 grid grid-cols-1 gap-5 sm:grid-cols-3">
+        <div className="mt-14 grid grid-cols-1 gap-5 sm:grid-cols-2 lg:grid-cols-4">
           {releases.map((release, i) => {
             const isActive = activeId === release.id;
 
