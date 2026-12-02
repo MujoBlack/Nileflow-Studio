@@ -40,6 +40,19 @@ export const team: TeamMember[] = [
     group: "core",
   },
   {
+    id: "coco",
+    name: "Cocothefruit",
+    role: "Singer · Songwriter",
+    bio: "Songs that start with a feeling and end with a hook. Coco writes and sings her own music, and helps artists in the room find the words and the melody.",
+    asset: "teamCoco",
+    icon: "ri-mic-line",
+    links: [
+      { label: "Instagram", href: "https://www.instagram.com/cocothefruit/" },
+      { label: "TikTok", href: "https://www.tiktok.com/@cocothefruit" },
+    ],
+    group: "core",
+  },
+  {
     id: "player-guitar",
     name: "Sandro Keller",
     role: "Session guitarist",

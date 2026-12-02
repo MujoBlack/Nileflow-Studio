@@ -23,6 +23,7 @@ export const studioImages = {
   // 07 tidy — team page card + one dimmed column in "Ready when you are"
   team: "/images/team-1600.webp",
   teamJenva: "/images/team-jenva-1600.webp",
+  teamCoco: "/images/team-coco.webp",
   // 09 tidy — one dimmed column in "Ready when you are"
   path: "/images/path-1600.webp",
   frontDoor: "/images/front-door-1600.webp",
@@ -46,6 +47,7 @@ export const imageByKey: Record<string, string> = {
   producerDesk: studioImages.producerDesk,
   team: studioImages.team,
   teamJenva: studioImages.teamJenva,
+  teamCoco: studioImages.teamCoco,
   path: studioImages.path,
   frontDoor: studioImages.frontDoor,
   sessionVocal: studioImages.sessionVocal,
