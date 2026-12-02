@@ -27,7 +27,7 @@ export default function TeamSection() {
           }
         />
 
-        <div className="mt-12 grid grid-cols-1 gap-5 sm:grid-cols-2 lg:grid-cols-4">
+        <div className="mt-12 grid grid-cols-1 gap-5 sm:grid-cols-2 xl:grid-cols-4">
           {core.map((member, i) => {
             const image = member.asset ? imageByKey[member.asset] : null;
             const [main, ...rest] = member.links;
@@ -67,7 +67,7 @@ export default function TeamSection() {
                           href={main.href}
                           target="_blank"
                           rel="noreferrer"
-                          className="inline-flex h-11 flex-1 items-center justify-center gap-2 rounded-pill bg-primary-500 px-5 text-sm font-semibold text-background-50 transition-colors hover:bg-primary-400"
+                          className="inline-flex h-11 min-w-0 flex-1 items-center justify-center gap-2 rounded-pill bg-primary-500 px-4 text-sm font-semibold text-background-50 transition-colors hover:bg-primary-400"
                         >
                           <Icon name={LINK_ICON[main.label] ?? "ri-arrow-right-up-line"} className="text-base" />
                           {main.label === "Spotify" ? "Listen" : "Follow"}
