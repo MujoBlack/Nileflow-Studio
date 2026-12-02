@@ -5,8 +5,7 @@ import FlowPattern from "@/components/base/FlowPattern";
 import { services } from "@/mocks/services";
 import { formatCHF } from "@/lib/booking";
 import Icon from "@/components/base/Icon";
-
-const quoteLink = (service: string) => `/quote?service=${encodeURIComponent(service)}`;
+import { isPackageId, packageLink } from "@/lib/packages";
 
 export default function ServicesSection() {
   return (
@@ -94,7 +93,7 @@ export default function ServicesSection() {
                   </ul>
 
                   <Link
-                    to={quoteLink(service.name)}
+                    to={isPackageId(service.id) ? packageLink(service.id) : "/quote"}
                     className={`mt-6 inline-flex items-center justify-between gap-2 whitespace-nowrap rounded-pill px-4 py-2.5 font-display text-[12px] uppercase tracking-[0.12em] transition-colors duration-200 ${
                       featured
                         ? "bg-background-50 text-foreground-950 hover:bg-background-100"
@@ -125,7 +124,7 @@ export default function ServicesSection() {
                 Custom offer
               </p>
               <Link
-                to={quoteLink("Something else")}
+                to={packageLink("custom")}
                 className="mt-6 inline-flex items-center justify-between gap-2 whitespace-nowrap rounded-pill bg-primary-500 px-4 py-2.5 font-display text-[12px] uppercase tracking-[0.12em] text-background-50 transition-colors duration-200 hover:bg-primary-400"
               >
                 Describe your project
