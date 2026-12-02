@@ -21,7 +21,7 @@ export default function TeamSection() {
           }
         />
 
-        <div className="mt-12 grid grid-cols-1 gap-5 sm:grid-cols-2 lg:grid-cols-3">
+        <div className="mt-12 grid grid-cols-1 gap-5 sm:grid-cols-2 lg:grid-cols-4">
           {core.map((member, i) => {
             const image = member.asset ? imageByKey[member.asset] : null;
             return (
@@ -75,8 +75,7 @@ export default function TeamSection() {
             );
           })}
 
-          {/* invite collaborators while a slot in the row is still free */}
-          {core.length % 3 !== 0 && (
+          {/* always invite new collaborators */}
           <Reveal delay={core.length * 70} className="h-full">
             <div className="flex h-full flex-col overflow-hidden rounded-card border border-white/[0.08] bg-background-100">
               <div className="relative flex aspect-[4/5] w-full items-center justify-center bg-background-200">
@@ -100,7 +99,6 @@ export default function TeamSection() {
               </div>
             </div>
           </Reveal>
-          )}
         </div>
       </div>
     </section>
