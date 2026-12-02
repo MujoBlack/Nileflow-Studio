@@ -17,6 +17,14 @@ const SESSIONS: Record<string, { name: string; rate: number }> = {
   podcast: { name: "Podcast & voiceover", rate: 60 },
   "dry-hire": { name: "Dry hire", rate: 40 },
 };
+// Fixed-price packages that book a real studio slot (keep in sync with src/lib/packages.ts).
+// The slot is HOURS_PER_SONG hours per song; the price is per song, not per hour.
+const PACKAGES: Record<string, { name: string; perSong: number }> = {
+  "pkg-recording-mix": { name: "Recording + Mix/Master", perSong: 200 },
+  "pkg-mix-master": { name: "Mix/Master session", perSong: 150 },
+};
+const HOURS_PER_SONG = 2;
+const MAX_PACKAGE_SONGS = 4;
 const EXTRAS: Record<string, { name: string; price: number }> = {
   tuning: { name: "Same-day vocal tuning", price: 40 },
   stems: { name: "Extra stems export", price: 20 },
@@ -110,6 +118,8 @@ const BRING: Record<string, string> = {
   recording: "Bring your lyrics, 2&ndash;3 reference tracks and any instrument you play.",
   podcast: "Bring your notes or script, and send your guests the address so they arrive on time.",
   "dry-hire": "Bring your project files on a drive and anything you want to plug in.",
+  "pkg-recording-mix": "Bring your lyrics and the beat (stems if you have them), or send us the link before the day.",
+  "pkg-mix-master": "Bring your stems as WAV files on a drive, or send us the link before the day so we can prepare.",
 };
 
 const EMAIL_PHOTOS: Record<string, { src: string; alt: string }> = {
@@ -374,11 +384,14 @@ Deno.serve(async (req) => {
   if (str(input.website)) return json({ ok: true, ref: "NF-0000" });
 
   const sessionId = str(input.sessionId, 40);
-  const session = SESSIONS[sessionId];
+  const pkg = PACKAGES[sessionId];
+  const session = SESSIONS[sessionId] ?? (pkg ? { name: pkg.name, rate: 0 } : undefined);
   const day = str(input.date, 10);
   const startHour = Number(input.startHour);
-  const hours = Number(input.hours);
-  const extras = Array.isArray(input.extras)
+  const songs = pkg ? Math.min(MAX_PACKAGE_SONGS, Math.max(1, Math.floor(Number(input.songs) || 1))) : 0;
+  // packages: the length comes from the song count, never from the browser
+  const hours = pkg ? songs * HOURS_PER_SONG : Number(input.hours);
+  const extras = pkg ? [] : Array.isArray(input.extras)
     ? [...new Set(input.extras.filter((e): e is string => typeof e === "string" && e in EXTRAS))]
     : [];
   const name = str(input.name, 120);
@@ -402,7 +415,9 @@ Deno.serve(async (req) => {
   if (!open || startHour < open.open || startHour + hours > open.close)
     return json({ error: "The studio is closed at that time" }, 400);
 
-  const total = session.rate * hours + extras.reduce((sum, id) => sum + EXTRAS[id].price, 0);
+  const total = pkg
+    ? pkg.perSong * songs
+    : session.rate * hours + extras.reduce((sum, id) => sum + EXTRAS[id].price, 0);
 
   const supabase = createClient(
     Deno.env.get("SUPABASE_URL")!,
@@ -454,7 +469,9 @@ Deno.serve(async (req) => {
   if (!inserted) return json({ error: "Please try again." }, 500);
 
   const when = `${prettyDay(day)}, ${hh(startHour)} – ${hh(startHour + hours)}`;
-  const extrasText = extras.map((id) => EXTRAS[id].name).join(", ") || "None";
+  const extrasText = pkg
+    ? `${songs} ${songs === 1 ? "song" : "songs"}, mix and master included`
+    : extras.map((id) => EXTRAS[id].name).join(", ") || "None";
 
   const notify = (Deno.env.get("NOTIFY_EMAIL") || "bookings@nileflowhouse.com")
     .split(",")
@@ -484,7 +501,7 @@ Deno.serve(async (req) => {
       day,
       startHour,
       hours,
-      extras: extras.map((id) => EXTRAS[id].name).join(", ") || "None",
+      extras: extrasText,
       total,
       font,
     }),

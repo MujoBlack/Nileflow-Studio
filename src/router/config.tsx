@@ -5,7 +5,7 @@ import ManageBooking from "@/pages/booking/page";
 import Admin from "@/pages/admin/page";
 
 /**
- * The public site is a single page. /book and /quote render that same page with
+ * The public site is a single page. /book, /quote and /package/<id> render that same page with
  * a full-screen panel open, so they keep their own shareable URLs.
  */
 const routes: RouteObject[] = [
@@ -19,6 +19,10 @@ const routes: RouteObject[] = [
   },
   {
     path: "/quote",
+    element: <Home />,
+  },
+  {
+    path: "/package/:id",
     element: <Home />,
   },
   {

@@ -13,6 +13,8 @@ import FaqSection from "@/pages/home/components/FaqSection";
 import FinalCta from "@/pages/home/components/FinalCta";
 import BookingPanel from "@/components/booking/BookingPanel";
 import QuotePanel from "@/components/quote/QuotePanel";
+import PackagePanel from "@/components/packages/PackagePanel";
+import { isPackageId } from "@/lib/packages";
 import PhotoTour from "@/components/feature/PhotoTour";
 
 export default function Home() {
@@ -22,6 +24,8 @@ export default function Home() {
 
   const bookOpen = location.pathname === "/book";
   const quoteOpen = location.pathname === "/quote";
+  const packageMatch = location.pathname.match(/^\/package\/([\w-]+)\/?$/);
+  const packageId = packageMatch && isPackageId(packageMatch[1]) ? packageMatch[1] : null;
 
   const closePanel = () => navigate("/");
 
@@ -51,6 +55,7 @@ export default function Home() {
         initialService={params.get("service")}
         onClose={closePanel}
       />
+      <PackagePanel packageId={packageId} onClose={closePanel} />
       <PhotoTour />
     </>
   );
