@@ -508,3 +508,56 @@
   background-color: #161619;
   color: #f4f4f6;
 }
+
+/* 404 page: the waveform plays, then flatlines into the "404", on a loop */
+.nf-bar {
+  transform-origin: center;
+  animation-duration: 6s;
+  animation-timing-function: ease-in-out;
+  animation-iteration-count: infinite;
+  animation-fill-mode: both;
+}
+.nf-bar-0 { animation-name: nf-wave-a; }
+.nf-bar-1 { animation-name: nf-wave-b; }
+.nf-bar-2 { animation-name: nf-wave-c; }
+@keyframes nf-wave-a {
+  0%, 100% { transform: scaleY(0.55); }
+  10% { transform: scaleY(1); }
+  20% { transform: scaleY(0.4); }
+  30% { transform: scaleY(0.9); }
+  40% { transform: scaleY(0.6); }
+  50% { transform: scaleY(1); }
+  58% { transform: scaleY(0.5); }
+  66%, 92% { transform: scaleY(0.03); }
+}
+@keyframes nf-wave-b {
+  0%, 100% { transform: scaleY(0.8); }
+  12% { transform: scaleY(0.35); }
+  24% { transform: scaleY(1); }
+  36% { transform: scaleY(0.5); }
+  46% { transform: scaleY(0.85); }
+  58% { transform: scaleY(0.4); }
+  66%, 92% { transform: scaleY(0.03); }
+}
+@keyframes nf-wave-c {
+  0%, 100% { transform: scaleY(0.4); }
+  8% { transform: scaleY(0.75); }
+  18% { transform: scaleY(1); }
+  32% { transform: scaleY(0.45); }
+  44% { transform: scaleY(1); }
+  56% { transform: scaleY(0.65); }
+  66%, 92% { transform: scaleY(0.03); }
+}
+.nf-line {
+  animation: nf-line 6s ease-in-out 0.6s infinite both;
+}
+@keyframes nf-line {
+  0%, 64%, 98%, 100% { background-color: rgb(255 255 255 / 0.25); box-shadow: none; }
+  70%, 92% { background-color: #5ec4b6; box-shadow: 0 0 12px rgb(94 196 182 / 0.6); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .nf-bar,
+  .nf-line {
+    animation: none;
+  }
+}

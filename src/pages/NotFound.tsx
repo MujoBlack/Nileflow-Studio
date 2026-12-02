@@ -35,11 +35,15 @@ function Waveform({ bars, className }: { bars: number; className: string }) {
       {left.map((b, i) => (
         <span
           key={`l${i}`}
-          className="flex-1 rounded-[3px] bg-primary-500"
-          style={{ height: `${b.h}%`, opacity: b.o }}
+          className={`nf-bar nf-bar-${i % 3} flex-1 rounded-[3px] bg-primary-500`}
+          style={{
+            height: `${b.h}%`,
+            opacity: b.o,
+            animationDelay: `${((i / left.length) * 0.6).toFixed(2)}s`,
+          }}
         />
       ))}
-      <span className="relative h-[2px] flex-[0_0_130px] bg-white/25 md:flex-[0_0_300px]">
+      <span className="nf-line relative h-[2px] flex-[0_0_130px] bg-white/25 md:flex-[0_0_300px]">
         <span className="absolute left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2 bg-background-50 px-2 font-display text-[60px] font-extrabold leading-none text-foreground-950 md:px-6 md:text-[120px]">
           404
         </span>
