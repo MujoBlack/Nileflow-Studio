@@ -80,7 +80,7 @@ type SvgIcon = ComponentType<SVGProps<SVGSVGElement> & { strokeWidth?: number }>
 function brand(path: string): SvgIcon {
   return function BrandIcon(props) {
     return (
-      <svg viewBox="0 0 24 24" fill="currentColor" {...props}>
+      <svg viewBox="0 0 24 24" {...props} fill="currentColor" stroke="none">
         <path d={path} />
       </svg>
     );
