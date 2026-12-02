@@ -8,12 +8,15 @@ export interface TeamMember {
   links: { label: string; href: string }[];
   group: "core" | "players";
   instrument?: string;
+  /** Short label shown on the photo. */
+  tag?: string;
 }
 
 export const team: TeamMember[] = [
   {
     id: "tom",
     name: "Tee J",
+    tag: "Producer",
     role: "Founder · Producer & Mix Engineer",
     bio: "The mind behind the Nile Flow House sound: he builds the beat, produces the vocal and mixes every record until it hits.",
     asset: "team",
@@ -28,6 +31,7 @@ export const team: TeamMember[] = [
   {
     id: "elena",
     name: "Jenva Eyo",
+    tag: "Artist",
     role: "Founder · Dancehall & Afrobeat Artist",
     bio: "A celebrated dancehall and Afrobeat voice in Uganda and Switzerland, with shows in more than 11 cities around the world.",
     asset: "teamJenva",
@@ -42,6 +46,7 @@ export const team: TeamMember[] = [
   {
     id: "coco",
     name: "Cocothefruit",
+    tag: "Songwriter",
     role: "Singer · Songwriter",
     bio: "Songs that start with a feeling and end with a hook. Coco writes and sings her own music, and helps artists in the room find the words and the melody.",
     asset: "teamCoco",
