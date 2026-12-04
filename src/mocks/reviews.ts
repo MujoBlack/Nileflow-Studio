@@ -5,6 +5,12 @@ export interface Review {
   role: string;
   initials: string;
   rating: number;
+  /** short line lifted word for word from the quote, shown big in the spotlight */
+  excerpt?: string;
+  /** the words of the excerpt to colour teal */
+  highlight?: string;
+  /** small context tag next to the name */
+  tag?: string;
   placeholder?: boolean;
 }
 
@@ -17,6 +23,9 @@ export const reviews: Review[] = [
     role: "Google review",
     initials: "CG",
     rating: 5,
+    excerpt: "The producer is so calm and he can literally create any type of beat",
+    highlight: "any type of beat",
+    tag: "First song",
   },
   {
     id: "r2",
@@ -26,6 +35,9 @@ export const reviews: Review[] = [
     role: "Google review",
     initials: "C",
     rating: 5,
+    excerpt: "TJ is seriously talented at what he does, and you can tell he knows his craft",
+    highlight: "seriously talented",
+    tag: "Studio session",
   },
   {
     id: "r3",
@@ -36,4 +48,13 @@ export const reviews: Review[] = [
     rating: 5,
     placeholder: true,
   },
+];
+
+/** short lines from the reviews for the slow strip under the spotlight */
+export const reviewPhrases: { lead: string; accent: string }[] = [
+  { lead: "So", accent: "calm" },
+  { lead: "Any type of", accent: "beat" },
+  { lead: "Seriously", accent: "talented" },
+  { lead: "Knows his", accent: "craft" },
+  { lead: "My career", accent: "begins here" },
 ];
