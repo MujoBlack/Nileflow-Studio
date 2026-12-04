@@ -13,7 +13,7 @@ const DURATION = 7000;
 
 /** what the Google listing actually shows */
 const GOOGLE_RATING = "5.0";
-const GOOGLE_COUNT = 2;
+const GOOGLE_COUNT = 3;
 
 function Stars({ className = "" }: { className?: string }) {
   return (
