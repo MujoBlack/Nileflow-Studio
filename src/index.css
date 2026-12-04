@@ -422,6 +422,22 @@
   }
 }
 
+/* slow strip of short lines from the reviews */
+.review-strip {
+  animation-duration: 40s;
+}
+
+.review-phrase {
+  font-family: var(--font-display);
+  font-size: clamp(1.05rem, 1.6vw, 1.3rem);
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.02em;
+  white-space: nowrap;
+  padding: 0 1.1rem;
+  color: oklch(var(--foreground-500));
+}
+
 /* review quote cross-fade */
 .quote-fade {
   transition: opacity 250ms ease-out;

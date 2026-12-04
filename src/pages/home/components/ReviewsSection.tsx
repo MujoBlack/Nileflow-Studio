@@ -3,7 +3,7 @@ import type { KeyboardEvent, TouchEvent } from "react";
 import Reveal from "@/components/base/Reveal";
 import SectionHeading from "@/components/base/SectionHeading";
 import StarLattice from "@/components/base/StarLattice";
-import { reviews } from "@/mocks/reviews";
+import { reviewPhrases, reviews } from "@/mocks/reviews";
 import type { Review } from "@/mocks/reviews";
 import { siteInfo } from "@/mocks/site";
 import Icon from "@/components/base/Icon";
@@ -15,48 +15,96 @@ const DURATION = 7000;
 const GOOGLE_RATING = "5.0";
 const GOOGLE_COUNT = 2;
 
-interface ProgressBarProps {
-  /** changing this restarts the fill animation */
-  runKey: number;
-  paused: boolean;
-  visible: boolean;
-}
-
-function ProgressBar({ runKey, paused, visible }: ProgressBarProps) {
+function Stars({ className = "" }: { className?: string }) {
   return (
-    <span className="mt-2 block h-px w-full overflow-hidden bg-white/10">
-      {visible && (
-        <span
-          key={runKey}
-          className={`review-progress-fill block h-px w-full ${paused ? "is-paused" : ""}`}
-        />
-      )}
+    <span className={`flex items-center gap-1 ${className}`} aria-hidden="true">
+      {Array.from({ length: 5 }).map((_, i) => (
+        <Icon key={i} name="ri-star-fill" className="text-[15px] text-primary-500" />
+      ))}
     </span>
   );
 }
 
-interface BoardProps {
+function GoogleMark({ size = 18 }: { size?: number }) {
+  return (
+    <span
+      aria-hidden="true"
+      className="inline-grid flex-none place-items-center rounded-full bg-white font-semibold leading-none text-[#4285f4]"
+      style={{ width: size, height: size, fontSize: Math.round(size * 0.6) }}
+    >
+      G
+    </span>
+  );
+}
+
+/** the excerpt with its highlight words in teal */
+function Excerpt({ review }: { review: Review }) {
+  const text = review.excerpt || review.quote;
+  const mark = review.highlight;
+  const at = mark ? text.indexOf(mark) : -1;
+  if (!mark || at < 0) return <>“{text}”</>;
+  return (
+    <>
+      “{text.slice(0, at)}
+      <em className="not-italic text-primary-500">{mark}</em>
+      {text.slice(at + mark.length)}”
+    </>
+  );
+}
+
+function ScorePanel() {
+  return (
+    <div className="flex flex-col justify-between gap-7 rounded-card border border-white/[0.08] bg-background-100 p-6 md:p-8">
+      <div className="flex flex-wrap items-center gap-x-5 gap-y-3 lg:block">
+        <GoogleMark size={28} />
+        <div className="lg:mt-5">
+          <span className="font-display text-[clamp(2.8rem,5vw,4.5rem)] font-bold leading-none text-foreground-950">
+            {GOOGLE_RATING}
+          </span>
+        </div>
+        <div>
+          <Stars className="lg:mt-3" />
+          <p className="mt-1.5 text-[13px] text-foreground-600">{GOOGLE_COUNT} reviews on Google</p>
+        </div>
+      </div>
+
+      <div className="flex flex-col gap-2.5 sm:flex-row lg:flex-col">
+        <a
+          href={siteInfo.googleReviewsUrl}
+          target="_blank"
+          rel="noopener noreferrer"
+          className="inline-flex items-center justify-center gap-2 whitespace-nowrap rounded-pill bg-primary-500 px-5 py-3 text-[13px] font-semibold text-background-50 transition-colors duration-200 hover:bg-primary-400"
+        >
+          Leave a review
+        </a>
+        <a
+          href={siteInfo.googleReviewsUrl}
+          target="_blank"
+          rel="noopener noreferrer"
+          className="inline-flex items-center justify-center gap-2 whitespace-nowrap rounded-pill border border-white/15 px-5 py-3 text-[13px] font-semibold text-foreground-950 transition-colors duration-200 hover:border-primary-500/60"
+        >
+          <GoogleMark />
+          Read on Google
+        </a>
+      </div>
+    </div>
+  );
+}
+
+interface SpotlightProps {
   items: Review[];
   active: Review;
   activeIndex: number;
   paused: boolean;
   running: boolean;
-  onSelect: (id: string) => void;
+  onSelect: (index: number) => void;
   onStep: (delta: number) => void;
 }
 
-function ReviewBoard({
-  items,
-  active,
-  activeIndex,
-  paused,
-  running,
-  onSelect,
-  onStep,
-}: BoardProps) {
+function Spotlight({ items, active, activeIndex, paused, running, onSelect, onStep }: SpotlightProps) {
   const touchStart = useRef<number | null>(null);
 
-  const onTabKey = (event: KeyboardEvent<HTMLButtonElement>) => {
+  const onKey = (event: KeyboardEvent<HTMLElement>) => {
     if (event.key === "ArrowRight") {
       event.preventDefault();
       onStep(1);
@@ -81,121 +129,75 @@ function ReviewBoard({
   };
 
   return (
-    <div className="grid grid-cols-1 gap-6 lg:grid-cols-[0.75fr_1.45fr_0.8fr] lg:gap-5">
-      {/* desktop: names as tabs on the left */}
-      <div className="hidden lg:block">
-        <div className="flex flex-col divide-y divide-white/[0.08] border-y border-white/[0.08]">
-          {items.map((review) => {
-            const isActive = review.id === active.id;
-            return (
-              <button
-                key={review.id}
-                type="button"
-                onClick={() => onSelect(review.id)}
-                onKeyDown={onTabKey}
-                aria-pressed={isActive}
-                className="group flex cursor-pointer flex-col py-4 text-left transition-colors duration-200"
-              >
-                <span className="flex items-center justify-between gap-3">
-                  <span className="min-w-0">
-                    <span
-                      className={`block truncate text-[13px] font-medium transition-colors duration-300 ${
-                        isActive ? "text-primary-500" : "text-foreground-800 group-hover:text-foreground-950"
-                      }`}
-                    >
-                      {review.name}
-                    </span>
-                    <span className="mt-0.5 block text-[11px] uppercase tracking-[0.14em] text-foreground-500">
-                      {review.role}
-                    </span>
-                  </span>
-                  <Icon
-                    name={isActive ? "ri-arrow-right-up-line" : "ri-arrow-right-line"}
-                    className={`text-base transition-colors duration-300 ${
-                      isActive ? "text-primary-500" : "text-foreground-500"
-                    }`}
-                  />
-                </span>
-                <ProgressBar
-                  runKey={activeIndex}
-                  paused={paused}
-                  visible={isActive && running}
-                />
-              </button>
-            );
-          })}
-        </div>
-      </div>
+    <figure
+      onTouchStart={onTouchStart}
+      onTouchEnd={onTouchEnd}
+      className="relative flex flex-col overflow-hidden rounded-card border border-white/[0.08] bg-background-100 p-6 md:p-9"
+    >
+      <Stars />
 
-      {/* phones: names become a row of pills above the card */}
-      <div className="flex gap-2 overflow-x-auto pb-1 lg:hidden">
+      {/* all excerpts share one grid cell, so the card is as tall as the longest */}
+      <div className="mt-5 grid flex-1 items-center">
         {items.map((review) => {
           const isActive = review.id === active.id;
           return (
-            <button
+            <blockquote
               key={review.id}
-              type="button"
-              onClick={() => onSelect(review.id)}
-              onKeyDown={onTabKey}
-              aria-pressed={isActive}
-              className={`shrink-0 cursor-pointer whitespace-nowrap rounded-pill border px-4 py-2 text-[12px] transition-colors duration-200 ${
-                isActive
-                  ? "border-primary-500/60 bg-primary-500/10 text-primary-500"
-                  : "border-white/[0.1] text-foreground-700"
+              aria-hidden={!isActive}
+              className={`quote-fade headline [grid-area:1/1] text-[clamp(1.45rem,2.6vw,2.15rem)] leading-[1.08] text-foreground-950 ${
+                isActive ? "opacity-100" : "pointer-events-none opacity-0"
               }`}
             >
-              {review.name}
-            </button>
+              <Excerpt review={review} />
+            </blockquote>
           );
         })}
       </div>
 
-      <figure
-        onTouchStart={onTouchStart}
-        onTouchEnd={onTouchEnd}
-        className="relative flex h-full min-h-[320px] flex-col overflow-hidden rounded-card border border-white/[0.08] bg-background-100 p-7 md:p-9"
-      >
-        <div
-          className="pointer-events-none absolute inset-x-0 bottom-0 h-40"
-          style={{
-            background:
-              "radial-gradient(ellipse at 50% 130%, oklch(var(--primary-500) / 0.32), transparent 70%)",
-          }}
-          aria-hidden="true"
-        />
-        <Icon name="ri-double-quotes-l" className="text-2xl text-primary-500" />
-
-        {/* all quotes share one grid cell, so the card is as tall as the longest */}
-        <div className="relative z-10 mt-5 grid flex-1">
-          {items.map((review) => {
-            const isActive = review.id === active.id;
-            return (
-              <blockquote
-                key={review.id}
-                aria-hidden={!isActive}
-                className={`quote-fade headline [grid-area:1/1] text-[clamp(1.15rem,1.85vw,1.6rem)] leading-[1.18] text-foreground-950 ${
-                  isActive ? "opacity-100" : "pointer-events-none opacity-0"
-                }`}
-              >
-                “{review.quote}”
-              </blockquote>
-            );
-          })}
-        </div>
-
-        <figcaption className="relative z-10 mt-7 flex items-end justify-between gap-4 border-t border-white/[0.08] pt-5">
-          <span>
-            <span className="block text-[13px] font-medium text-foreground-950">{active.name}</span>
-            <span className="mt-0.5 block text-[11px] uppercase tracking-[0.14em] text-foreground-500">
-              {active.role}
-            </span>
+      <figcaption className="mt-7 flex items-center gap-3 border-t border-white/[0.08] pt-5">
+        <span className="grid h-10 w-10 flex-none place-items-center rounded-full bg-primary-500/15 font-display text-[15px] font-bold text-primary-500">
+          {active.initials}
+        </span>
+        <span className="min-w-0">
+          <span className="block truncate text-[14px] font-medium text-foreground-950">{active.name}</span>
+          <span className="block text-[12px] text-foreground-500">{active.role}</span>
+        </span>
+        {active.tag && (
+          <span className="ml-auto whitespace-nowrap rounded-pill border border-white/[0.1] px-2.5 py-1 text-[11px] text-foreground-700">
+            {active.tag}
           </span>
-          <span className="font-display text-lg font-bold leading-none text-primary-500">
-            {active.rating.toFixed(1)} / 5.0
-          </span>
-        </figcaption>
+        )}
+      </figcaption>
 
-        <div className="relative z-10 mt-5 flex items-center justify-between gap-4">
+      <div className="mt-6 flex items-center gap-2.5">
+        {items.map((review, i) => {
+          const isActive = i === activeIndex;
+          return (
+            <button
+              key={review.id}
+              type="button"
+              onClick={() => onSelect(i)}
+              onKeyDown={onKey}
+              aria-label={`Review from ${review.name}`}
+              aria-pressed={isActive}
+              className="flex h-6 w-8 cursor-pointer items-center"
+            >
+              <span className="block h-[3px] w-full overflow-hidden rounded-full bg-white/[0.14]">
+                {isActive &&
+                  (running ? (
+                    <span
+                      key={activeIndex}
+                      className={`review-progress-fill block h-full w-full ${paused ? "is-paused" : ""}`}
+                    />
+                  ) : (
+                    <span className="block h-full w-full bg-primary-500" />
+                  ))}
+              </span>
+            </button>
+          );
+        })}
+
+        <span className="ml-auto flex gap-2">
           <button
             type="button"
             onClick={() => onStep(-1)}
@@ -204,9 +206,6 @@ function ReviewBoard({
           >
             <Icon name="ri-arrow-left-line" className="text-base" />
           </button>
-          <span className="font-display text-[12px] uppercase tracking-[0.18em] text-foreground-600">
-            {activeIndex + 1} / {items.length}
-          </span>
           <button
             type="button"
             onClick={() => onStep(1)}
@@ -215,40 +214,30 @@ function ReviewBoard({
           >
             <Icon name="ri-arrow-right-line" className="text-base" />
           </button>
-        </div>
-      </figure>
+        </span>
+      </div>
 
-      {/* Google proof instead of a third photo of the same corner */}
-      <div className="flex h-full min-h-[320px] flex-col justify-center rounded-card border border-white/[0.08] bg-background-100 p-7 md:p-9">
-        <div className="flex items-baseline gap-2">
-          <span className="font-display text-[clamp(2.8rem,5vw,4rem)] font-bold leading-none text-foreground-950">
-            {GOOGLE_RATING}
-          </span>
-          <span className="text-[13px] uppercase tracking-[0.16em] text-foreground-600">/ 5</span>
-        </div>
+      {/* the full review stays readable for screen readers */}
+      <p className="sr-only">{active.quote}</p>
+    </figure>
+  );
+}
 
-        <div className="mt-3 flex items-center gap-1" aria-hidden="true">
-          {Array.from({ length: 5 }).map((_, i) => (
-            <Icon key={i} name="ri-star-fill" className="text-[15px] text-primary-500" />
-          ))}
-        </div>
+function PhraseStrip() {
+  const row = (copy: number) =>
+    reviewPhrases.map((p) => (
+      <span key={`${copy}-${p.accent}`} className="review-phrase">
+        {p.lead} <em className="not-italic text-primary-500">{p.accent}</em>
+      </span>
+    ));
 
-        <p className="mt-4 text-[11px] uppercase tracking-[0.16em] text-foreground-500">
-          on Google
-        </p>
-        <p className="mt-1 text-[13px] text-foreground-700">
-          {GOOGLE_COUNT} reviews
-        </p>
-
-        <a
-          href={siteInfo.googleReviewsUrl}
-          target="_blank"
-          rel="noopener noreferrer"
-          className="mt-6 inline-flex w-fit items-center gap-1.5 whitespace-nowrap border-b border-primary-500/40 pb-1 text-[11px] font-medium uppercase tracking-[0.16em] text-primary-500 transition-colors duration-200 hover:border-primary-500"
-        >
-          Read on Google
-          <Icon name="ri-arrow-right-up-line" className="text-sm" />
-        </a>
+  return (
+    <div className="marquee mt-6 overflow-hidden border-y border-white/[0.08] py-4" aria-hidden="true">
+      <div className="marquee-track review-strip flex w-max">
+        {row(0)}
+        {row(1)}
+        {row(2)}
+        {row(3)}
       </div>
     </div>
   );
@@ -308,16 +297,10 @@ export default function ReviewsSection() {
     setIndex(((next % count) + count) % count);
   };
 
-  const step = (delta: number) => goTo(activeIndex + delta);
-
   return (
     <section
       id="reviews"
       aria-label="Reviews"
-      onMouseEnter={() => setPaused(true)}
-      onMouseLeave={() => setPaused(false)}
-      onFocusCapture={() => setPaused(true)}
-      onBlurCapture={() => setPaused(false)}
       className="relative scroll-mt-24 overflow-hidden bg-background-50 py-16 md:py-24"
     >
       <StarLattice />
@@ -332,18 +315,27 @@ export default function ReviewsSection() {
         />
 
         <Reveal className="mt-12 lg:mt-14">
-          <ReviewBoard
-            items={items}
-            active={active}
-            activeIndex={activeIndex}
-            paused={paused}
-            running={running}
-            onSelect={(id) => {
-              const next = items.findIndex((review) => review.id === id);
-              if (next >= 0) goTo(next);
-            }}
-            onStep={step}
-          />
+          <div
+            onMouseEnter={() => setPaused(true)}
+            onMouseLeave={() => setPaused(false)}
+            onFocusCapture={() => setPaused(true)}
+            onBlurCapture={() => setPaused(false)}
+            className="grid grid-cols-1 gap-4 lg:grid-cols-[320px_minmax(0,1fr)] lg:gap-5"
+          >
+            <ScorePanel />
+            {active && (
+              <Spotlight
+                items={items}
+                active={active}
+                activeIndex={activeIndex}
+                paused={paused}
+                running={running}
+                onSelect={goTo}
+                onStep={(delta) => goTo(activeIndex + delta)}
+              />
+            )}
+          </div>
+          <PhraseStrip />
         </Reveal>
       </div>
     </section>
