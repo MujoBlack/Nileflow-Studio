@@ -41,12 +41,15 @@ export const reviews: Review[] = [
   },
   {
     id: "r3",
-    quote: "",
-    name: "",
-    role: "",
-    initials: "",
+    quote:
+      "War mein erstes Mal vor nem Podcast-Mikro und ich war ehrlich gesagt ziemlich nervös. Die Jungs waren aber super entspannt und haben mir direkt die Nervosität genommen. Der Sound war echt gut und sie haben mir auch noch ein paar Tips gegeben, wie ich am besten ins Mikro spreche. Hat richtig Spass gemacht, komme auf jeden Fall wieder!",
+    name: "Keshia P",
+    role: "Google review",
+    initials: "KP",
     rating: 5,
-    placeholder: true,
+    excerpt: "Die Jungs waren aber super entspannt und haben mir direkt die Nervosität genommen",
+    highlight: "super entspannt",
+    tag: "Podcast",
   },
 ];
 
