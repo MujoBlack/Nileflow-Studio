@@ -63,6 +63,7 @@ interface PackagePanelProps {
 export default function PackagePanel({ packageId, onClose }: PackagePanelProps) {
   const open = packageId !== null;
   const panelRef = useRef<HTMLDivElement | null>(null);
+  const scrollRef = useRef<HTMLDivElement | null>(null);
   const [done, setDone] = useState<PackageDone | null>(null);
 
   usePanelBehavior(open, onClose, panelRef);
@@ -73,7 +74,7 @@ export default function PackagePanel({ packageId, onClose }: PackagePanelProps) 
   }, [packageId]);
 
   useEffect(() => {
-    if (done) panelRef.current?.scrollTo({ top: 0 });
+    if (done) scrollRef.current?.scrollTo({ top: 0 });
   }, [done]);
 
   if (!packageId) return null;
@@ -86,8 +87,11 @@ export default function PackagePanel({ packageId, onClose }: PackagePanelProps) 
       aria-modal="true"
       aria-label={head.label}
       tabIndex={-1}
-      className="panel-enter fixed inset-0 z-[100] overflow-y-auto bg-background-50 outline-none"
+      className="panel-enter fixed inset-x-0 top-0 z-[100] h-[100dvh] bg-background-50 outline-none"
     >
+      {/* Only this inner box scrolls. The panel itself stays put, so the phone total bar
+          (position: fixed inside the animated panel) stays pinned to the bottom of the screen. */}
+      <div ref={scrollRef} className="h-full overflow-y-auto overscroll-contain">
       <div className="sticky top-0 z-30 border-b border-white/[0.08] bg-background-50/95 backdrop-blur-xl">
         <div className="content-shell flex items-center justify-between gap-4 py-4">
           <div className="min-w-0">
@@ -141,6 +145,7 @@ export default function PackagePanel({ packageId, onClose }: PackagePanelProps) 
       ) : (
         <CustomForm key={packageId} onDone={setDone} />
       )}
+      </div>
     </div>
   );
 }
