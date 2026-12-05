@@ -1,4 +1,4 @@
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import type { FormEvent } from "react";
 import Icon from "@/components/base/Icon";
 import PhoneField from "@/components/form/PhoneField";
@@ -35,6 +35,8 @@ export default function ReservePanel({ me, bookings, prefill, onCreate }: {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const [done, setDone] = useState<AdminBooking | null>(null);
+  // a new time means a new booking: drop the "Saved" note so a real overlap shows again
+  useEffect(() => setDone(null), [day, start, hours]);
 
   const session = BOOKING_SESSIONS.find((s) => s.id === sessionId) ?? BOOKING_SESSIONS[0];
   const total = session.rate * hours + extras.reduce((sum, id) => sum + (BOOKING_EXTRAS.find((e) => e.id === id)?.price ?? 0), 0);
@@ -158,7 +160,16 @@ export default function ReservePanel({ me, bookings, prefill, onCreate }: {
             <textarea value={notes} onChange={(e) => setNotes(e.target.value)} rows={2} className={inputClass} placeholder="Optional" />
           </label>
 
-          {clash && (
+          {done && (
+            <div className="rounded-[10px] border border-primary-500/40 bg-primary-500/[0.08] px-3 py-2.5 text-[12.5px]">
+              <p className="flex items-center gap-2 text-primary-500">
+                <Icon name="ri-checkbox-circle-line" className="text-sm" />
+                Saved {done.ref}: {prettyDay(done.day, false)}, {hh(done.start_hour)}–{hh(done.start_hour + done.hours)}
+              </p>
+              <p className="mt-1 text-foreground-600">It's in Bookings now. Pick another time to add one more.</p>
+            </div>
+          )}
+          {clash && clash.id !== done?.id && (
             <p className="flex items-start gap-2 rounded-[10px] bg-rose-400/[0.08] px-3 py-2.5 text-[12.5px] text-rose-300">
               <Icon name="ri-error-warning-line" className="mt-0.5 text-sm" />
               Overlaps {clash.name} ({hh(clash.start_hour)}–{hh(clash.start_hour + clash.hours)}). Pick another time.
@@ -172,7 +183,8 @@ export default function ReservePanel({ me, bookings, prefill, onCreate }: {
           )}
           {error && <p className="text-[13px] text-rose-400">{error}</p>}
 
-          <button type="submit" disabled={busy || Boolean(clash)} className={primaryButton}>
+          <button type="submit" disabled={busy || Boolean(clash)} className={primaryButton}
+            title={clash && clash.id === done?.id ? "Already saved. Pick another time to add one more." : undefined}>
             <Icon name={mode === "hold" ? "ri-lock-line" : "ri-check-line"} className="text-sm" />
             {busy ? "Saving…" : mode === "hold" ? "Hold this time" : `Add booking · ${chf(total)}`}
           </button>

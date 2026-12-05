@@ -32,7 +32,7 @@ import PaymentsPanel from "@/pages/admin/components/PaymentsPanel";
 import CustomersPanel from "@/pages/admin/components/CustomersPanel";
 import TeamPanel from "@/pages/admin/components/TeamPanel";
 import PricesPanel from "@/pages/admin/components/PricesPanel";
-import { countsForMoney, hasEnded, isLive } from "@/pages/admin/components/ui";
+import { countsForMoney, hasEnded, isHold, isLive } from "@/pages/admin/components/ui";
 
 const inputClass =
   "mt-2 w-full box-border rounded-[10px] border border-white/[0.12] bg-background-100 px-3.5 py-3 text-sm text-foreground-950 placeholder:text-foreground-500 focus:border-primary-500 focus:outline-none";
@@ -249,6 +249,12 @@ export default function Admin() {
   const [prefill, setPrefill] = useState<ReservePrefill | null>(null);
   const [loading, setLoading] = useState(false);
   const [moreOpen, setMoreOpen] = useState(false);
+  // re-render every minute so counts that depend on the clock (upcoming bookings) drop on their own
+  const [, setMinute] = useState(0);
+  useEffect(() => {
+    const id = window.setInterval(() => setMinute((n) => n + 1), 60_000);
+    return () => window.clearInterval(id);
+  }, []);
 
   const load = useCallback(async (s: AdminSession) => {
     setError("");
@@ -310,7 +316,9 @@ export default function Admin() {
   const all = bookings ?? [];
   const newQuotes = quotes.filter((q) => q.status === "new").length;
   const owed = all.filter((b) => countsForMoney(b) && hasEnded(b) && b.payment === "on_site").length;
-  const badge: Record<string, number> = { quotes: newQuotes, payments: owed };
+  // customer sessions still to come: goes down by one as soon as a session's time is over
+  const upcoming = all.filter((b) => !isHold(b) && isLive(b) && !hasEnded(b)).length;
+  const badge: Record<string, number> = { quotes: newQuotes, payments: owed, bookings: upcoming };
 
   const replaceBooking = (row: AdminBooking) => setBookings((prev) => (prev ?? []).map((b) => (b.id === row.id ? row : b)));
   const update = async (id: string, patch: BookingPatch) => {
@@ -409,7 +417,9 @@ export default function Admin() {
                       <Icon name={item.icon} className="text-base" />
                       <span className="flex-1 text-left">{item.label}</span>
                       {badge[item.id] > 0 && (
-                        <span className="flex h-[18px] min-w-[18px] items-center justify-center rounded-full bg-amber-400 px-1 text-[10px] font-semibold text-background-50">
+                        <span title={item.id === "bookings" ? "Upcoming bookings" : undefined}
+                          className={`flex h-[18px] min-w-[18px] items-center justify-center rounded-full px-1 text-[10px] font-semibold ${
+                            item.id === "bookings" ? "bg-primary-500/[0.18] text-primary-500" : "bg-amber-400 text-background-50"}`}>
                           {badge[item.id]}
                         </span>
                       )}
@@ -508,16 +518,17 @@ function PhoneTabBar({ tab, badge, moreOpen, setMoreOpen, go, onNew, onSignOut, 
 }) {
   const moreCount = MORE_TABS.reduce((sum, t) => sum + (badge[t.id] ?? 0), 0);
   const inMore = MORE_TABS.some((t) => t.id === tab);
-  const Count = ({ n }: { n: number }) =>
+  const Count = ({ n, teal = false }: { n: number; teal?: boolean }) =>
     n > 0 ? (
-      <span className="absolute -top-1 left-[calc(50%+6px)] flex h-[16px] min-w-[16px] items-center justify-center rounded-full bg-amber-400 px-1 text-[9.5px] font-semibold text-background-50">{n}</span>
+      <span className={`absolute -top-1 left-[calc(50%+6px)] flex h-[16px] min-w-[16px] items-center justify-center rounded-full px-1 text-[9.5px] font-semibold ${
+        teal ? "bg-primary-500 text-background-50" : "bg-amber-400 text-background-50"}`}>{n}</span>
     ) : null;
   const item = (id: string, label: string, icon: string, active: boolean, onClick: () => void, n = 0) => (
     <button type="button" onClick={onClick} aria-current={active ? "page" : undefined}
       className={`relative flex cursor-pointer flex-col items-center gap-1 py-1 text-[10.5px] transition-colors ${active ? "text-primary-500" : "text-foreground-600"}`}>
       <Icon name={icon} className="text-[21px] leading-none" />
       {label}
-      <Count n={n} />
+      <Count n={n} teal={id === "bookings"} />
     </button>
   );
 
