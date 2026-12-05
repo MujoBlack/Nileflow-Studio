@@ -1,4 +1,4 @@
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import type { FormEvent } from "react";
 import Icon from "@/components/base/Icon";
 import PhoneField from "@/components/form/PhoneField";
@@ -13,10 +13,11 @@ const HOURS = Array.from({ length: 15 }, (_, i) => 8 + i);
 export interface ReservePrefill {
   day: string;
   hour: number;
+  hours?: number;
 }
 
 export default function ReservePanel({ me, bookings, prefill, onCreate }: {
-  me: { name: string; email: string };
+  me: { name: string; email: string; phone?: string };
   bookings: AdminBooking[];
   prefill: ReservePrefill | null;
   onCreate: (input: NewBooking) => Promise<AdminBooking>;
@@ -24,7 +25,7 @@ export default function ReservePanel({ me, bookings, prefill, onCreate }: {
   const [mode, setMode] = useState<"hold" | "customer">("hold");
   const [day, setDay] = useState(prefill?.day ?? todayZurich());
   const [start, setStart] = useState(prefill?.hour ?? 14);
-  const [hours, setHours] = useState(2);
+  const [hours, setHours] = useState(prefill?.hours ?? 2);
   const [purpose, setPurpose] = useState(PURPOSES[0]);
   const [sessionId, setSessionId] = useState(BOOKING_SESSIONS[0].id);
   const [extras, setExtras] = useState<string[]>([]);
@@ -35,6 +36,8 @@ export default function ReservePanel({ me, bookings, prefill, onCreate }: {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const [done, setDone] = useState<AdminBooking | null>(null);
+  // a new time means a new booking: drop the "Saved" note so a real overlap shows again
+  useEffect(() => setDone(null), [day, start, hours]);
 
   const session = BOOKING_SESSIONS.find((s) => s.id === sessionId) ?? BOOKING_SESSIONS[0];
   const total = session.rate * hours + extras.reduce((sum, id) => sum + (BOOKING_EXTRAS.find((e) => e.id === id)?.price ?? 0), 0);
@@ -58,7 +61,7 @@ export default function ReservePanel({ me, bookings, prefill, onCreate }: {
       const input: NewBooking =
         mode === "hold"
           ? { ...base, session_id: "hold", session_name: "Studio hold", extras: [], total_chf: 0, status: "confirmed",
-              payment: "admin_hold", name: me.name, email: me.email, phone: "", project: purpose, notes: notes.trim() || null }
+              payment: "admin_hold", name: me.name, email: me.email, phone: me.phone ?? "", project: purpose, notes: notes.trim() || null }
           : { ...base, session_id: session.id, session_name: session.name, extras: extras.map((id) => BOOKING_EXTRAS.find((e) => e.id === id)?.name ?? id),
               total_chf: total, status: "confirmed", payment: "on_site", name: name.trim(), email: email.trim(),
               phone: phone.trim(), notes: [notes.trim(), `Added by ${me.name}`].filter(Boolean).join("\n") };
@@ -158,7 +161,16 @@ export default function ReservePanel({ me, bookings, prefill, onCreate }: {
             <textarea value={notes} onChange={(e) => setNotes(e.target.value)} rows={2} className={inputClass} placeholder="Optional" />
           </label>
 
-          {clash && (
+          {done && (
+            <div className="rounded-[10px] border border-primary-500/40 bg-primary-500/[0.08] px-3 py-2.5 text-[12.5px]">
+              <p className="flex items-center gap-2 text-primary-500">
+                <Icon name="ri-checkbox-circle-line" className="text-sm" />
+                Saved {done.ref}: {prettyDay(done.day, false)}, {hh(done.start_hour)}–{hh(done.start_hour + done.hours)}
+              </p>
+              <p className="mt-1 text-foreground-600">It's in Bookings now. Pick another time to add one more.</p>
+            </div>
+          )}
+          {clash && clash.id !== done?.id && (
             <p className="flex items-start gap-2 rounded-[10px] bg-rose-400/[0.08] px-3 py-2.5 text-[12.5px] text-rose-300">
               <Icon name="ri-error-warning-line" className="mt-0.5 text-sm" />
               Overlaps {clash.name} ({hh(clash.start_hour)}–{hh(clash.start_hour + clash.hours)}). Pick another time.
@@ -172,7 +184,8 @@ export default function ReservePanel({ me, bookings, prefill, onCreate }: {
           )}
           {error && <p className="text-[13px] text-rose-400">{error}</p>}
 
-          <button type="submit" disabled={busy || Boolean(clash)} className={primaryButton}>
+          <button type="submit" disabled={busy || Boolean(clash)} className={primaryButton}
+            title={clash && clash.id === done?.id ? "Already saved. Pick another time to add one more." : undefined}>
             <Icon name={mode === "hold" ? "ri-lock-line" : "ri-check-line"} className="text-sm" />
             {busy ? "Saving…" : mode === "hold" ? "Hold this time" : `Add booking · ${chf(total)}`}
           </button>

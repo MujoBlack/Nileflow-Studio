@@ -38,20 +38,61 @@ export interface AdminBooking {
 }
 
 const STORE_KEY = "nfh-admin-session";
+/** Owners who confirmed an email code can keep this device signed in for 30 days. */
+const DEVICE_KEY = "nfh-admin-device";
+const DEVICE_DAYS = 30;
+
+function rememberedUntil(): number {
+  try {
+    return Number(localStorage.getItem(DEVICE_KEY + "-until") || 0);
+  } catch {
+    return 0;
+  }
+}
+
+/** Newest session seen, so an old copy held by the page never reuses a spent refresh token. */
+let latest: AdminSession | null = null;
 
 function save(session: AdminSession | null) {
+  latest = session;
   try {
-    if (session) sessionStorage.setItem(STORE_KEY, JSON.stringify(session));
-    else sessionStorage.removeItem(STORE_KEY);
+    if (session) {
+      sessionStorage.setItem(STORE_KEY, JSON.stringify(session));
+      if (rememberedUntil() > Date.now()) localStorage.setItem(DEVICE_KEY, JSON.stringify(session));
+    } else {
+      sessionStorage.removeItem(STORE_KEY);
+      localStorage.removeItem(DEVICE_KEY);
+      localStorage.removeItem(DEVICE_KEY + "-until");
+    }
   } catch {
     /* private mode: stay signed in for this page only */
+  }
+}
+
+/** Keep this device signed in (after an email code), or forget it. */
+export function rememberDevice(session: AdminSession, on: boolean) {
+  try {
+    if (on) {
+      localStorage.setItem(DEVICE_KEY + "-until", String(Date.now() + DEVICE_DAYS * 86_400_000));
+      localStorage.setItem(DEVICE_KEY, JSON.stringify(session));
+    } else {
+      localStorage.removeItem(DEVICE_KEY);
+      localStorage.removeItem(DEVICE_KEY + "-until");
+    }
+  } catch {
+    /* nothing to remember */
   }
 }
 
 export function loadSession(): AdminSession | null {
   try {
     const raw = sessionStorage.getItem(STORE_KEY);
-    return raw ? (JSON.parse(raw) as AdminSession) : null;
+    if (raw) return (latest = JSON.parse(raw) as AdminSession);
+    if (rememberedUntil() > Date.now()) {
+      const kept = localStorage.getItem(DEVICE_KEY);
+      return kept ? (latest = JSON.parse(kept) as AdminSession) : null;
+    }
+    return null;
   } catch {
     return null;
   }
@@ -132,8 +173,101 @@ export async function signOut(session: AdminSession | null) {
 
 /** Returns a session with a token that is valid for at least another minute. */
 export async function freshSession(session: AdminSession): Promise<AdminSession> {
-  if (session.expiresAt - 60 > Date.now() / 1000) return session;
-  return authRequest("refresh_token", { refresh_token: session.refreshToken });
+  const s = latest && latest.email === session.email && latest.expiresAt >= session.expiresAt ? latest : session;
+  if (s.expiresAt - 60 > Date.now() / 1000) return s;
+  return authRequest("refresh_token", { refresh_token: s.refreshToken });
+}
+
+/* ------------------------------------------------------------------ *
+ * Email links and codes: forgot password, invites, owner sign-in code
+ * ------------------------------------------------------------------ */
+
+const ADMIN_URL = () => `${window.location.origin}/admin`;
+
+/** Sends a "reset your password" email whose link opens /admin. */
+export async function sendPasswordReset(email: string) {
+  const res = await fetch(`${SUPABASE_URL}/auth/v1/recover?redirect_to=${encodeURIComponent(ADMIN_URL())}`, {
+    method: "POST",
+    headers: { apikey: SUPABASE_ANON_KEY, "Content-Type": "application/json" },
+    body: JSON.stringify({ email }),
+  });
+  if (res.status === 429) throw new Error("Too many emails. Wait a minute and try again.");
+  if (!res.ok) throw new Error("Couldn't send the email. Try again.");
+}
+
+/** Emails a 6-digit sign-in code (owners confirm new devices with it). */
+export async function sendSignInCode(email: string) {
+  const res = await fetch(`${SUPABASE_URL}/auth/v1/otp?redirect_to=${encodeURIComponent(ADMIN_URL())}`, {
+    method: "POST",
+    headers: { apikey: SUPABASE_ANON_KEY, "Content-Type": "application/json" },
+    body: JSON.stringify({ email, create_user: false }),
+  });
+  if (res.status === 429) throw new Error("A code was sent a moment ago. Wait a minute before asking for another.");
+  if (!res.ok) throw new Error("Couldn't send the code. Try again.");
+}
+
+export async function verifySignInCode(email: string, code: string): Promise<AdminSession> {
+  const res = await fetch(`${SUPABASE_URL}/auth/v1/verify`, {
+    method: "POST",
+    headers: { apikey: SUPABASE_ANON_KEY, "Content-Type": "application/json" },
+    body: JSON.stringify({ type: "email", email, token: code }),
+  });
+  if (!res.ok) throw new Error("That code isn't right or has expired. Check the newest email.");
+  const session = toSession(await res.json());
+  save(session);
+  return session;
+}
+
+/**
+ * Reads a sign-in from an email link (#access_token=…&type=recovery|invite|magiclink)
+ * and clears it from the address bar. Returns null when the page wasn't opened from one.
+ */
+export async function sessionFromLink(): Promise<{ session: AdminSession; type: string } | { error: string } | null> {
+  const hash = new URLSearchParams(window.location.hash.slice(1));
+  const clear = () => window.history.replaceState(null, "", window.location.pathname + window.location.search);
+  if (hash.get("error")) {
+    clear();
+    return { error: hash.get("error_code") === "otp_expired" ? "That email link has expired. Ask for a new one." : "That email link didn't work. Ask for a new one." };
+  }
+  const token = hash.get("access_token");
+  if (!token) return null;
+  clear();
+  const res = await fetch(`${SUPABASE_URL}/auth/v1/user`, { headers: { apikey: SUPABASE_ANON_KEY, Authorization: `Bearer ${token}` } });
+  if (!res.ok) return { error: "That email link has expired. Ask for a new one." };
+  const user = (await res.json()) as { email?: string };
+  const session = toSession({
+    access_token: token,
+    refresh_token: hash.get("refresh_token") ?? "",
+    expires_in: Number(hash.get("expires_in") ?? 3600),
+    user,
+  });
+  save(session);
+  return { session, type: hash.get("type") ?? "magiclink" };
+}
+
+/** Sets a new password for the signed-in account (after a reset or invite link). */
+export async function setPassword(session: AdminSession, password: string) {
+  const s = await freshSession(session);
+  const res = await fetch(`${SUPABASE_URL}/auth/v1/user`, {
+    method: "PUT",
+    headers: { apikey: SUPABASE_ANON_KEY, Authorization: `Bearer ${s.accessToken}`, "Content-Type": "application/json" },
+    body: JSON.stringify({ password }),
+  });
+  if (!res.ok) throw new Error("Couldn't save that password. Pick a stronger one and try again.");
+}
+
+/** True when this account is an owner who still has to confirm the sign-in with an email code. */
+export async function needsSignInCode(session: AdminSession): Promise<boolean> {
+  try {
+    const res = await fetch(`${SUPABASE_URL}/rest/v1/rpc/admin_needs_code`, {
+      method: "POST",
+      headers: { apikey: SUPABASE_ANON_KEY, Authorization: `Bearer ${session.accessToken}`, "Content-Type": "application/json" },
+      body: "{}",
+    });
+    return res.ok ? (await res.json()) === true : false;
+  } catch {
+    return false;
+  }
 }
 
 async function rest(session: AdminSession, path: string, init: RequestInit = {}) {
@@ -302,8 +436,63 @@ export interface AdminMember {
   email: string;
   name: string | null;
   created_at: string;
+  /** The fields below exist once the team SQL (20261205120000) has run. */
+  role?: "owner" | "admin";
+  color?: string | null;
+  phone?: string | null;
+  notify_bookings?: boolean;
+  notify_quotes?: boolean;
 }
 
 export async function fetchAdmins(session: AdminSession): Promise<AdminMember[]> {
-  return (await rest(session, "admins?select=email,name,created_at&order=created_at")) as AdminMember[];
+  try {
+    return (await rest(
+      session,
+      "admins?select=email,name,created_at,role,color,phone,notify_bookings,notify_quotes&order=created_at",
+    )) as AdminMember[];
+  } catch {
+    // older database without profiles yet
+    return (await rest(session, "admins?select=email,name,created_at&order=created_at")) as AdminMember[];
+  }
+}
+
+export type ProfilePatch = Partial<Pick<AdminMember, "name" | "color" | "phone" | "notify_bookings" | "notify_quotes">>;
+
+/** Saves the signed-in admin's own name, colour, phone or email settings. */
+export async function updateMyProfile(session: AdminSession, patch: ProfilePatch): Promise<AdminMember> {
+  const rows = (await rest(session, `admins?email=ilike.${encodeURIComponent(session.email)}`, {
+    method: "PATCH",
+    headers: { Prefer: "return=representation" },
+    body: JSON.stringify(patch),
+  })) as AdminMember[];
+  if (!rows[0]) throw new Error("Not allowed");
+  return rows[0];
+}
+
+export interface ActivityEntry {
+  id: number;
+  at: string;
+  actor: string;
+  email: string | null;
+  action: string;
+  summary: string;
+  ref: string | null;
+}
+
+export async function fetchActivity(session: AdminSession, limit = 60): Promise<ActivityEntry[]> {
+  return (await rest(session, `activity_log?select=*&order=at.desc&limit=${limit}`)) as ActivityEntry[];
+}
+
+/** Owners only: adds a person to the team and emails them a link to set their password. */
+export async function inviteAdmin(session: AdminSession, input: { email: string; name: string; role: "owner" | "admin" }) {
+  const s = await freshSession(session);
+  const res = await fetch(`${SUPABASE_URL}/functions/v1/admin-invite`, {
+    method: "POST",
+    headers: { apikey: SUPABASE_ANON_KEY, Authorization: `Bearer ${s.accessToken}`, "Content-Type": "application/json" },
+    body: JSON.stringify(input),
+  });
+  const data = (await res.json().catch(() => ({}))) as { ok?: boolean; emailed?: boolean; error?: string };
+  if (res.status === 404) throw new Error("Invites aren't switched on yet (the admin-invite function isn't deployed).");
+  if (!res.ok || !data.ok) throw new Error(data.error || "Couldn't send the invite. Try again.");
+  return { emailed: data.emailed !== false };
 }

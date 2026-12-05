@@ -577,3 +577,13 @@
     animation: none;
   }
 }
+
+/* iPhone Safari zooms in when a field under 16px gets focus, and stays zoomed after login.
+   Only iOS matches this, so desktop keeps the smaller type. */
+@supports (-webkit-touch-callout: none) {
+  input,
+  select,
+  textarea {
+    font-size: max(16px, 1em) !important;
+  }
+}

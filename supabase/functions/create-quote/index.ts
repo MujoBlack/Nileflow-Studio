@@ -120,7 +120,10 @@ Deno.serve(async (req) => {
     ["Message", esc(message || "—").replace(/\n/g, "<br>")],
   ];
 
-  const notify = (Deno.env.get("NOTIFY_EMAIL") || "bookings@nileflowhouse.com").split(",").map((s) => s.trim()).filter(Boolean);
+  const studioInbox = (Deno.env.get("NOTIFY_EMAIL") || "bookings@nileflowhouse.com").split(",").map((s) => s.trim()).filter(Boolean);
+  // Admins who switched this email on in Team and password get their own copy.
+  const { data: optedIn } = await supabase.from("admins").select("email").eq("notify_quotes", true);
+  const notify = [...new Set([...studioInbox, ...(optedIn ?? []).map((a) => a.email as string)].map((e) => e.toLowerCase()))];
   const studio = await sendEmail(
     notify,
     `New quote request ${ref}: ${service || "project"} from ${name}`,

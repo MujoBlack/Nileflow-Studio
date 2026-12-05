@@ -10,18 +10,26 @@ import {
   toISODate,
 } from "@/lib/booking";
 import { FieldLabel } from "@/components/packages/ui";
+import Icon from "@/components/base/Icon";
 
 import { DOW, MON, shortDay } from "@/components/packages/helpers";
 const DAYS_SHOWN = 21;
+/** How far ahead customers can book from a package form (pages of 3 weeks). */
+const MAX_PAGE = 8;
 
-/** The next three weeks of open days. */
-function upcomingDays(): string[] {
+/** Three weeks of open days, starting `page` pages after today. */
+function upcomingDays(page: number): string[] {
   const list: string[] = [];
   const d = new Date();
   d.setHours(12, 0, 0, 0);
-  for (let i = 0; list.length < DAYS_SHOWN && i < 60; i += 1) {
+  // skip the open days on earlier pages
+  let skip = page * DAYS_SHOWN;
+  for (let i = 0; list.length < DAYS_SHOWN && i < 400; i += 1) {
     const iso = toISODate(d);
-    if (!isClosed(iso)) list.push(iso);
+    if (!isClosed(iso)) {
+      if (skip > 0) skip -= 1;
+      else list.push(iso);
+    }
     d.setDate(d.getDate() + 1);
   }
   return list;
@@ -45,7 +53,16 @@ interface SlotPickerProps {
 
 /** Day strip plus start times, using the studio's opening hours and live availability. */
 export default function SlotPicker({ date, startHour, hours, onChange, error }: SlotPickerProps) {
-  const days = useMemo(upcomingDays, []);
+  const [page, setPage] = useState(0);
+  const days = useMemo(() => upcomingDays(page), [page]);
+  const first = new Date(`${days[0]}T12:00:00`);
+  const last = new Date(`${days[days.length - 1]}T12:00:00`);
+  const rangeLabel =
+    first.getMonth() === last.getMonth()
+      ? `${MON[first.getMonth()]} ${first.getFullYear()}`
+      : `${MON[first.getMonth()]} – ${MON[last.getMonth()]} ${last.getFullYear()}`;
+  const arrow =
+    "flex h-9 w-9 cursor-pointer items-center justify-center rounded-full border border-white/[0.12] text-foreground-700 transition-colors hover:bg-background-200 hover:text-foreground-950 disabled:cursor-not-allowed disabled:opacity-30";
   const [, setTick] = useState(0);
 
   useEffect(() => {
@@ -69,7 +86,18 @@ export default function SlotPicker({ date, startHour, hours, onChange, error }: 
   return (
     <div className="flex flex-col gap-5">
       <div>
-        <FieldLabel>Pick a day</FieldLabel>
+        <div className="flex items-center justify-between gap-3">
+          <FieldLabel>Pick a day</FieldLabel>
+          <div className="flex items-center gap-2">
+            <button type="button" className={arrow} disabled={page === 0} onClick={() => setPage((n) => n - 1)} aria-label="Earlier days">
+              <Icon name="ri-arrow-left-s-line" className="text-lg" />
+            </button>
+            <span className="min-w-[92px] text-center font-display text-[12px] uppercase tracking-[0.12em] text-foreground-950">{rangeLabel}</span>
+            <button type="button" className={arrow} disabled={page >= MAX_PAGE} onClick={() => setPage((n) => n + 1)} aria-label="Later days">
+              <Icon name="ri-arrow-right-s-line" className="text-lg" />
+            </button>
+          </div>
+        </div>
         <div className="mt-2 grid grid-cols-7 gap-1.5">
           {days.map((iso) => {
             const d = new Date(`${iso}T12:00:00`);

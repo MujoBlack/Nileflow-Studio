@@ -157,6 +157,11 @@ export default function BookingCard({
           <p className="flex items-center gap-1.5 self-center text-[11.5px] text-foreground-500">
             <Icon name="ri-lock-line" className="text-xs" />
             Only {booking.name.split(" ")[0]} can change or remove this hold
+            {booking.phone && (
+              <a href={`tel:${booking.phone.replace(/[^\d+]/g, "")}`} className="ml-1 inline-flex items-center gap-1 text-primary-500">
+                <Icon name="ri-phone-line" className="text-xs" />Call {booking.name.split(" ")[0]}
+              </a>
+            )}
           </p>
         ) : hold ? (
           confirm === "delete" ? (
