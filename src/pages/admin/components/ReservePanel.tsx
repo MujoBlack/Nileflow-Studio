@@ -13,10 +13,11 @@ const HOURS = Array.from({ length: 15 }, (_, i) => 8 + i);
 export interface ReservePrefill {
   day: string;
   hour: number;
+  hours?: number;
 }
 
 export default function ReservePanel({ me, bookings, prefill, onCreate }: {
-  me: { name: string; email: string };
+  me: { name: string; email: string; phone?: string };
   bookings: AdminBooking[];
   prefill: ReservePrefill | null;
   onCreate: (input: NewBooking) => Promise<AdminBooking>;
@@ -24,7 +25,7 @@ export default function ReservePanel({ me, bookings, prefill, onCreate }: {
   const [mode, setMode] = useState<"hold" | "customer">("hold");
   const [day, setDay] = useState(prefill?.day ?? todayZurich());
   const [start, setStart] = useState(prefill?.hour ?? 14);
-  const [hours, setHours] = useState(2);
+  const [hours, setHours] = useState(prefill?.hours ?? 2);
   const [purpose, setPurpose] = useState(PURPOSES[0]);
   const [sessionId, setSessionId] = useState(BOOKING_SESSIONS[0].id);
   const [extras, setExtras] = useState<string[]>([]);
@@ -60,7 +61,7 @@ export default function ReservePanel({ me, bookings, prefill, onCreate }: {
       const input: NewBooking =
         mode === "hold"
           ? { ...base, session_id: "hold", session_name: "Studio hold", extras: [], total_chf: 0, status: "confirmed",
-              payment: "admin_hold", name: me.name, email: me.email, phone: "", project: purpose, notes: notes.trim() || null }
+              payment: "admin_hold", name: me.name, email: me.email, phone: me.phone ?? "", project: purpose, notes: notes.trim() || null }
           : { ...base, session_id: session.id, session_name: session.name, extras: extras.map((id) => BOOKING_EXTRAS.find((e) => e.id === id)?.name ?? id),
               total_chf: total, status: "confirmed", payment: "on_site", name: name.trim(), email: email.trim(),
               phone: phone.trim(), notes: [notes.trim(), `Added by ${me.name}`].filter(Boolean).join("\n") };

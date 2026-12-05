@@ -1,6 +1,12 @@
 import type { ComponentType, SVGProps } from "react";
 import {
   CheckCheck,
+  Phone,
+  History,
+  Palette,
+  KeyRound,
+  Send,
+  Timer,
   CircleCheck,
   CircleAlert,
   MailWarning,
@@ -177,6 +183,12 @@ const ICONS: Record<string, SvgIcon> = {
   "ri-water-flash-line": Waves,
   "ri-whatsapp-line": WhatsApp,
   "ri-youtube-line": Youtube,
+  "ri-phone-line": Phone,
+  "ri-history-line": History,
+  "ri-palette-line": Palette,
+  "ri-key-2-line": KeyRound,
+  "ri-send-plane-line": Send,
+  "ri-timer-line": Timer,
 };
 
 const FILLED = new Set(["ri-play-fill", "ri-pause-fill", "ri-star-fill"]);

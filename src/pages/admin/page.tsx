@@ -1,5 +1,4 @@
 import { useCallback, useEffect, useState } from "react";
-import type { FormEvent } from "react";
 import Icon from "@/components/base/Icon";
 import {
   adminName,
@@ -10,15 +9,19 @@ import {
   fetchAdmins,
   fetchBlocked,
   fetchBookings,
+  fetchActivity,
   fetchQuotes,
+  inviteAdmin,
   isAdmin,
   loadSession,
-  signIn,
+  sessionFromLink,
   signOut,
   unblockContact,
   updateBooking,
+  updateMyProfile,
   updateQuote,
 } from "@/lib/adminApi";
+import { Login, SetPasswordScreen } from "@/pages/admin/components/Auth";
 import type { AdminBooking, AdminMember, AdminQuote, AdminSession, BlockedContact, NewBooking, QuoteStatus } from "@/lib/adminApi";
 import OverviewPanel from "@/pages/admin/components/OverviewPanel";
 import CalendarPanel from "@/pages/admin/components/CalendarPanel";
@@ -33,9 +36,6 @@ import CustomersPanel from "@/pages/admin/components/CustomersPanel";
 import TeamPanel from "@/pages/admin/components/TeamPanel";
 import PricesPanel from "@/pages/admin/components/PricesPanel";
 import { countsForMoney, hasEnded, isHold, isLive } from "@/pages/admin/components/ui";
-
-const inputClass =
-  "mt-2 w-full box-border rounded-[10px] border border-white/[0.12] bg-background-100 px-3.5 py-3 text-sm text-foreground-950 placeholder:text-foreground-500 focus:border-primary-500 focus:outline-none";
 
 const TAB_GROUPS = [
   {
@@ -80,160 +80,22 @@ const HEADINGS: Record<string, [string, string]> = {
   prices: ["Rates and", "hours."],
 };
 
-const REMEMBER_KEY = "nfh-admin-email";
-
-function Login({ onSignedIn }: { onSignedIn: (s: AdminSession) => void }) {
-  const [email, setEmail] = useState(() => {
-    try {
-      return localStorage.getItem(REMEMBER_KEY) ?? "";
-    } catch {
-      return "";
-    }
-  });
-  const [password, setPassword] = useState("");
-  const [show, setShow] = useState(false);
-  const [error, setError] = useState("");
-  const [busy, setBusy] = useState(false);
-  const hour = Number(new Intl.DateTimeFormat("en-GB", { timeZone: "Europe/Zurich", hour: "2-digit", hourCycle: "h23" }).format(new Date()));
-  const greeting = hour < 5 ? "Late session?" : hour < 12 ? "Good morning." : hour < 18 ? "Good afternoon." : "Good evening.";
-
-  const submit = async (event: FormEvent<HTMLFormElement>) => {
-    event.preventDefault();
-    setBusy(true);
-    setError("");
-    try {
-      const session = await signIn(email.trim(), password);
-      if (!(await isAdmin(session))) {
-        await signOut(session);
-        throw new Error("This account doesn't have admin access.");
-      }
-      try {
-        localStorage.setItem(REMEMBER_KEY, email.trim());
-      } catch {
-        /* private mode: nothing to remember */
-      }
-      onSignedIn(session);
-    } catch (e) {
-      const msg = e instanceof Error ? e.message : "";
-      setError(/invalid|credentials|password/i.test(msg) ? "That email and password don't match. Check for typos and try again." : msg || "Couldn't sign in. Try again.");
-    } finally {
-      setBusy(false);
-    }
-  };
-
-  return (
-    <div className="min-h-screen bg-background-50 lg:grid lg:grid-cols-[minmax(0,1.1fr)_minmax(0,1fr)]">
-      {/* studio photo */}
-      <div className="relative h-[220px] overflow-hidden sm:h-[280px] lg:sticky lg:top-0 lg:h-screen">
-        <img src="/images/guitar-1600.webp" alt="" className="absolute inset-0 h-full w-full object-cover object-[50%_45%]" />
-        <div className="absolute inset-0 bg-gradient-to-t from-background-50 via-background-50/40 to-background-50/10 lg:bg-gradient-to-r lg:from-background-50/10 lg:via-background-50/30 lg:to-background-50" />
-        <div className="absolute inset-x-0 top-0 z-10 flex items-center gap-2.5 p-5 lg:p-8">
-          <img src="/favicon.svg" alt="" className="h-9 w-9 rounded-[10px]" />
-          <span className="font-heading text-[14px] font-semibold text-foreground-950">Nile Flow House</span>
-        </div>
-        <div className="absolute inset-x-0 bottom-0 hidden h-64 bg-gradient-to-t from-background-50/95 to-transparent lg:block" />
-        <div className="absolute inset-x-0 top-0 hidden h-28 bg-gradient-to-b from-background-50/70 to-transparent lg:block" />
-        <div className="absolute inset-x-0 bottom-0 hidden p-8 lg:block">
-          <p className="text-[11px] uppercase tracking-[0.2em] text-primary-500">Zurich · Recording studio</p>
-          <p className="mt-3 max-w-[380px] text-[15px] leading-relaxed text-foreground-800">
-            Bookings, holds, quotes and money in one place. Everything the website takes in lands here.
-          </p>
-        </div>
-      </div>
-
-      {/* form */}
-      <div className="flex items-start justify-center px-5 pb-12 pt-2 sm:px-8 lg:min-h-screen lg:items-center lg:py-12">
-        <div className="w-full max-w-[400px]">
-          <p className="text-[11px] uppercase tracking-[0.2em] text-primary-500">{greeting}</p>
-          <h1 className="headline mt-2 text-[clamp(2rem,4.4vw,2.8rem)] text-foreground-950">
-            Studio <em>admin.</em>
-          </h1>
-          <p className="mt-3 text-[13.5px] leading-relaxed text-foreground-700">
-            Sign in to run the room. Team members only.
-          </p>
-          <form onSubmit={submit} className="mt-8 space-y-4" noValidate>
-            <div>
-              <label htmlFor="admin-email" className="block text-[11px] uppercase tracking-[0.14em] text-foreground-600">
-                Email
-              </label>
-              <div className="relative">
-                <Icon name="ri-mail-line" className="pointer-events-none absolute left-3.5 top-1/2 mt-1 -translate-y-1/2 text-sm text-foreground-500" />
-                <input
-                  id="admin-email"
-                  type="email"
-                  autoComplete="username"
-                  placeholder="you@example.com"
-                  value={email}
-                  onChange={(e) => setEmail(e.target.value)}
-                  className={`${inputClass} pl-10`}
-                />
-              </div>
-            </div>
-            <div>
-              <label htmlFor="admin-password" className="block text-[11px] uppercase tracking-[0.14em] text-foreground-600">
-                Password
-              </label>
-              <div className="relative">
-                <Icon name="ri-lock-line" className="pointer-events-none absolute left-3.5 top-1/2 mt-1 -translate-y-1/2 text-sm text-foreground-500" />
-                <input
-                  id="admin-password"
-                  type={show ? "text" : "password"}
-                  autoComplete="current-password"
-                  autoFocus={Boolean(email)}
-                  value={password}
-                  onChange={(e) => setPassword(e.target.value)}
-                  className={`${inputClass} pl-10 pr-11`}
-                />
-                <button
-                  type="button"
-                  onClick={() => setShow((v) => !v)}
-                  aria-label={show ? "Hide password" : "Show password"}
-                  className="absolute right-2 top-1/2 mt-1 flex h-8 w-8 -translate-y-1/2 cursor-pointer items-center justify-center rounded-full text-foreground-600 hover:text-foreground-950"
-                >
-                  <Icon name={show ? "ri-eye-off-line" : "ri-eye-line"} className="text-base" />
-                </button>
-              </div>
-            </div>
-            {error && (
-              <p role="alert" className="rounded-[10px] bg-rose-400/[0.08] px-3 py-2.5 text-[13px] text-rose-300">{error}</p>
-            )}
-            <button
-              type="submit"
-              disabled={busy || !email || !password}
-              className="inline-flex w-full cursor-pointer items-center justify-center gap-2 rounded-pill bg-primary-500 px-5 py-3.5 font-display text-[12px] uppercase tracking-[0.12em] text-background-50 transition-colors hover:bg-primary-400 disabled:cursor-not-allowed disabled:opacity-50"
-            >
-              {busy ? (
-                <>
-                  <Icon name="ri-loader-4-line" className="animate-spin text-sm" />
-                  Signing in…
-                </>
-              ) : (
-                <>
-                  Sign in
-                  <Icon name="ri-arrow-right-line" className="text-sm" />
-                </>
-              )}
-            </button>
-          </form>
-          <p className="mt-5 text-[12px] leading-relaxed text-foreground-500">
-            Forgot your password or need access? Ask the studio owner.
-          </p>
-          <a
-            href="/"
-            className="mt-8 inline-flex items-center gap-2 text-[12px] uppercase tracking-[0.14em] text-foreground-600 transition-colors hover:text-primary-500"
-          >
-            <Icon name="ri-arrow-left-line" className="text-sm" />
-            Back to the site
-          </a>
-        </div>
-      </div>
-    </div>
-  );
-}
-
+/** Hold colour when an admin hasn't picked one: the studio's amber. */
+export const DEFAULT_COLOR = "#f2c14e";
 
 export default function Admin() {
   const [session, setSession] = useState<AdminSession | null>(() => loadSession());
+  // opened from an email link (password reset, invite or sign-in link)
+  const [link, setLink] = useState<{ session: AdminSession; type: string } | null>(null);
+  const [linkError, setLinkError] = useState("");
+  useEffect(() => {
+    sessionFromLink().then((r) => {
+      if (!r) return;
+      if ("error" in r) setLinkError(r.error);
+      else if (r.type === "recovery" || r.type === "invite") setLink(r);
+      else setSession(r.session);
+    });
+  }, []);
   const [name, setName] = useState<string | null>(null);
   const [tab, setTab] = useState<Tab>(() => {
     const t = new URLSearchParams(window.location.search).get("tab");
@@ -310,9 +172,23 @@ export default function Admin() {
     window.scrollTo({ top: 0 });
   };
 
-  if (!session) return <Login onSignedIn={setSession} />;
+  if (link) {
+    return (
+      <SetPasswordScreen session={link.session} invited={link.type === "invite"}
+        onDone={() => { setSession(link.session); setLink(null); }} />
+    );
+  }
+  if (!session) return <Login key={linkError} notice={linkError} onSignedIn={setSession} />;
 
-  const me = { name: name ?? session.email.split("@")[0], email: session.email };
+  const profile = admins.find((a) => a.email.toLowerCase() === session.email.toLowerCase());
+  const me = {
+    name: profile?.name?.trim() || name || session.email.split("@")[0],
+    email: session.email,
+    color: profile?.color || DEFAULT_COLOR,
+    phone: profile?.phone || "",
+    role: profile?.role ?? "admin",
+  };
+  const colors: Record<string, string> = Object.fromEntries(admins.filter((a) => a.color).map((a) => [a.email.toLowerCase(), a.color as string]));
   const all = bookings ?? [];
   const newQuotes = quotes.filter((q) => q.status === "new").length;
   const owed = all.filter((b) => countsForMoney(b) && hasEnded(b) && b.payment === "on_site").length;
@@ -367,6 +243,10 @@ export default function Admin() {
     } catch {
       setError("Couldn't unban. Refresh and try again.");
     }
+  };
+  const openBooking = (b: AdminBooking) => {
+    go("bookings");
+    setFocus(b.id);
   };
   const signOutNow = () => {
     signOut(session);
@@ -432,12 +312,12 @@ export default function Admin() {
 
           <div className="hidden border-t border-white/[0.08] px-4 py-4 lg:block">
             <div className="flex items-center gap-3">
-              <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-primary-500/[0.14] font-display text-[13px] text-primary-500">
+              <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full font-display text-[13px] text-background-50" style={{ background: me.color }}>
                 {me.name.charAt(0).toUpperCase()}
               </span>
               <div className="min-w-0 flex-1">
                 <p className="truncate text-[13px] text-foreground-950">{me.name}</p>
-                <button type="button" onClick={() => go("team")} className="cursor-pointer truncate text-[11px] text-foreground-600 hover:text-primary-500">Change password</button>
+                <button type="button" onClick={() => go("team")} className="cursor-pointer truncate text-[11px] text-foreground-600 hover:text-primary-500">Profile and password</button>
               </div>
               <button type="button" onClick={signOutNow} aria-label="Sign out"
                 className="flex h-8 w-8 cursor-pointer items-center justify-center rounded-full text-foreground-600 transition-colors hover:bg-background-100 hover:text-foreground-950">
@@ -473,13 +353,13 @@ export default function Admin() {
               <p className="text-[13px] text-foreground-600">Loading the studio…</p>
             ) : (
               <>
-                {tab === "overview" && <OverviewPanel bookings={all} quotes={quotes} go={go} />}
+                {tab === "overview" && <OverviewPanel bookings={all} quotes={quotes} go={go} onOpen={openBooking} />}
                 {tab === "calendar" && (
-                  <CalendarPanel bookings={all}
-                    onPick={(day, hour) => { setPrefill({ day, hour }); go("reserve"); }}
-                    onOpen={(b) => { go("bookings"); setFocus(b.id); }} />
+                  <CalendarPanel bookings={all} colors={colors}
+                    onPick={(day, hour, hours) => { setPrefill({ day, hour, hours }); go("reserve"); }}
+                    onOpen={openBooking} />
                 )}
-                {tab === "reserve" && <ReservePanel key={prefill ? `${prefill.day}-${prefill.hour}` : "new"} me={me} bookings={all} prefill={prefill} onCreate={create} />}
+                {tab === "reserve" && <ReservePanel key={prefill ? `${prefill.day}-${prefill.hour}-${prefill.hours ?? 2}` : "new"} me={me} bookings={all} prefill={prefill} onCreate={create} />}
                 {tab === "bookings" && (
                   <BookingsPanel me={session.email} bookings={all} blocked={blocked} onBan={banFromBooking} filter={filter} focus={focus}
                     setFilter={(f) => { setFilter(f); setFocus(null); }} onUpdate={update} onDelete={remove} />
@@ -488,8 +368,18 @@ export default function Admin() {
                 {tab === "payments" && <PaymentsPanel bookings={all} onPaid={(id, payment) => update(id, { payment })} />}
                 {tab === "customers" && <CustomersPanel bookings={all} blocked={blocked} onBlock={block} onUnblock={unblock} />}
                 {tab === "team" && (
-                  <TeamPanel admins={admins} me={session.email}
-                    onChangePassword={async (current, next) => { setSession(await changePassword(session.email, current, next)); }} />
+                  <TeamPanel admins={admins} me={me}
+                    onChangePassword={async (current, next) => { setSession(await changePassword(session.email, current, next)); }}
+                    onSaveProfile={async (patch) => {
+                      const row = await updateMyProfile(session, patch);
+                      setAdmins((prev) => prev.map((a) => (a.email.toLowerCase() === row.email.toLowerCase() ? { ...a, ...row } : a)));
+                    }}
+                    loadActivity={() => fetchActivity(session)}
+                    onInvite={async (input) => {
+                      const res = await inviteAdmin(session, input);
+                      setAdmins(await fetchAdmins(session));
+                      return res;
+                    }} />
                 )}
                 {tab === "prices" && <PricesPanel />}
               </>
@@ -501,20 +391,24 @@ export default function Admin() {
         </main>
       </div>
       <PhoneTabBar tab={tab} badge={badge} moreOpen={moreOpen} setMoreOpen={setMoreOpen}
-        go={go} onNew={() => { setPrefill(null); go("reserve"); }} onSignOut={signOutNow} me={me} />
+        go={go} onNew={() => { setPrefill(null); go("reserve"); }} onSignOut={signOutNow} me={me}
+        bookings={all} quotes={quotes} onOpenBooking={openBooking} />
     </div>
   );
 }
 
-function PhoneTabBar({ tab, badge, moreOpen, setMoreOpen, go, onNew, onSignOut, me }: {
+function PhoneTabBar({ tab, badge, moreOpen, setMoreOpen, go, onNew, onSignOut, me, bookings, quotes, onOpenBooking }: {
   tab: string;
+  bookings: AdminBooking[];
+  quotes: AdminQuote[];
+  onOpenBooking: (b: AdminBooking) => void;
   badge: Record<string, number>;
   moreOpen: boolean;
   setMoreOpen: (open: boolean) => void;
   go: (t: string) => void;
   onNew: () => void;
   onSignOut: () => void;
-  me: { name: string; email: string };
+  me: { name: string; email: string; color: string };
 }) {
   const moreCount = MORE_TABS.reduce((sum, t) => sum + (badge[t.id] ?? 0), 0);
   const inMore = MORE_TABS.some((t) => t.id === tab);
@@ -539,24 +433,25 @@ function PhoneTabBar({ tab, badge, moreOpen, setMoreOpen, go, onNew, onSignOut, 
           <button type="button" aria-label="Close menu" onClick={() => setMoreOpen(false)}
             className="fixed inset-0 z-40 cursor-default bg-black/60" />
           <div role="dialog" aria-label="More sections"
-            className="fixed inset-x-0 bottom-0 z-50 rounded-t-[22px] border-t border-white/[0.1] bg-background-100 px-4 pt-3"
+            className="fixed inset-x-0 bottom-0 z-50 flex max-h-[88dvh] flex-col rounded-t-[22px] border-t border-white/[0.1] bg-background-100 px-4 pt-3"
             style={{ paddingBottom: "calc(88px + env(safe-area-inset-bottom, 0px))" }}>
-            <span className="mx-auto mb-4 block h-1 w-9 rounded-full bg-white/[0.15]" />
-            <div className="grid grid-cols-2 gap-2">
+            <span className="mx-auto mb-4 block h-1 w-9 shrink-0 rounded-full bg-white/[0.15]" />
+            <MoreSearch bookings={bookings} quotes={quotes} onOpen={onOpenBooking} go={go} />
+            <div className="mt-3 grid grid-cols-2 gap-2">
               {MORE_TABS.map((t) => (
                 <button key={t.id} type="button" onClick={() => go(t.id)}
-                  className={`relative flex cursor-pointer items-center gap-3 rounded-[12px] px-3.5 py-3.5 text-left text-[13px] transition-colors ${
+                  className={`relative flex cursor-pointer items-center gap-2.5 rounded-[12px] px-3 py-3 text-left text-[13px] transition-colors ${
                     tab === t.id ? "bg-primary-500/[0.12] text-primary-500" : "bg-background-50 text-foreground-900 hover:bg-background-200"}`}>
                   <Icon name={t.icon} className="text-lg" />
-                  <span className="flex-1">{t.label}</span>
+                  <span className="flex-1 leading-tight">{t.label}</span>
                   {badge[t.id] > 0 && (
                     <span className="flex h-[18px] min-w-[18px] items-center justify-center rounded-full bg-amber-400 px-1 text-[10px] font-semibold text-background-50">{badge[t.id]}</span>
                   )}
                 </button>
               ))}
             </div>
-            <div className="mt-4 flex items-center gap-3 border-t border-white/[0.08] pt-4">
-              <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-primary-500/[0.14] font-display text-[13px] text-primary-500">
+            <div className="mt-4 flex shrink-0 items-center gap-3 border-t border-white/[0.08] pt-4">
+              <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full font-display text-[13px] text-background-50" style={{ background: me.color }}>
                 {me.name.charAt(0).toUpperCase()}
               </span>
               <div className="min-w-0 flex-1">
@@ -588,6 +483,93 @@ function PhoneTabBar({ tab, badge, moreOpen, setMoreOpen, go, onNew, onSignOut, 
         {item("bookings", "Bookings", "ri-list-check-2", tab === "bookings" && !moreOpen, () => go("bookings"), badge.bookings ?? 0)}
         {item("more", "More", "ri-menu-line", inMore || moreOpen, () => setMoreOpen(!moreOpen), moreCount)}
       </nav>
+    </div>
+  );
+}
+
+/** More sheet search: type a name, email, phone or booking number and jump straight to it. */
+function MoreSearch({ bookings, quotes, onOpen, go }: {
+  bookings: AdminBooking[];
+  quotes: AdminQuote[];
+  onOpen: (b: AdminBooking) => void;
+  go: (t: string) => void;
+}) {
+  const [q, setQ] = useState("");
+  const term = q.trim().toLowerCase();
+  const digits = term.replace(/\D/g, "");
+  const match = (...fields: (string | null | undefined)[]) =>
+    fields.some((f) => f && f.toLowerCase().includes(term)) ||
+    (digits.length >= 4 && fields.some((f) => f && f.replace(/\D/g, "").includes(digits)));
+  const today = new Intl.DateTimeFormat("en-CA", { timeZone: "Europe/Zurich" }).format(new Date());
+  // one row per person: their next booking, or their latest one
+  const people = new Map<string, { booking: AdminBooking; count: number }>();
+  if (term.length >= 2) {
+    const sorted = [...bookings].sort((a, b) => a.day.localeCompare(b.day));
+    for (const b of sorted) {
+      if (!match(b.name, b.email, b.phone, b.ref, b.project)) continue;
+      const key = (b.email || b.name).toLowerCase();
+      const seen = people.get(key);
+      const better = !seen || (seen.booking.day < today && b.day >= today) || (seen.booking.day < today && b.day > seen.booking.day);
+      people.set(key, { booking: better ? b : seen.booking, count: (seen?.count ?? 0) + 1 });
+    }
+  }
+  const results = [...people.values()].slice(0, 5);
+  const quoteHits = term.length >= 2 ? quotes.filter((x) => match(x.name, x.email, x.phone, x.ref)).slice(0, 2) : [];
+  const when = (b: AdminBooking) => {
+    const [y, m, d] = b.day.split("-").map(Number);
+    const label = b.day === today ? "Today" : new Date(Date.UTC(y, m - 1, d, 12)).toLocaleDateString("en-GB", { weekday: "short", day: "numeric", month: "short", timeZone: "UTC" });
+    return `${label} ${String(b.start_hour).padStart(2, "0")}:00`;
+  };
+
+  return (
+    <div className="shrink-0">
+      <label className="flex items-center gap-2.5 rounded-[12px] border border-white/[0.12] bg-background-50 px-3 focus-within:border-primary-500">
+        <Icon name="ri-search-line" className="text-base text-primary-500" />
+        <input type="text" autoComplete="off" value={q} onChange={(e) => setQ(e.target.value)} placeholder="Find a customer, booking or quote"
+          aria-label="Search customers, bookings and quotes" enterKeyHint="search"
+          className="min-w-0 flex-1 bg-transparent py-3 text-[16px] text-foreground-950 placeholder:text-foreground-500 focus:outline-none" />
+        {q && (
+          <button type="button" onClick={() => setQ("")} aria-label="Clear search" className="cursor-pointer text-foreground-600">
+            <Icon name="ri-close-line" className="text-base" />
+          </button>
+        )}
+      </label>
+      {term.length >= 2 && (
+        <div className="mt-2 max-h-[38dvh] overflow-y-auto rounded-[12px] border border-white/[0.08] bg-background-50 px-3 py-1">
+          {results.length === 0 && quoteHits.length === 0 && (
+            <p className="py-3 text-[12.5px] text-foreground-600">Nothing found for "{q.trim()}".</p>
+          )}
+          {results.map(({ booking: b, count }) => (
+            <button key={b.id} type="button" onClick={() => onOpen(b)}
+              className="flex w-full cursor-pointer items-center gap-3 border-b border-white/[0.06] py-2.5 text-left last:border-b-0">
+              <span className={`flex h-7 w-7 shrink-0 items-center justify-center rounded-full text-[11px] font-semibold ${
+                b.payment === "admin_hold" ? "bg-amber-400/[0.18] text-amber-300" : "bg-primary-500/[0.16] text-primary-500"}`}>
+                {b.name.charAt(0).toUpperCase()}
+              </span>
+              <span className="min-w-0 flex-1">
+                <span className="block truncate text-[13px] font-medium text-foreground-950">{b.name}</span>
+                <span className="block truncate text-[11.5px] text-foreground-600">
+                  {b.day >= today ? "Next: " : "Last: "}{when(b)} · {count} booking{count === 1 ? "" : "s"}
+                </span>
+              </span>
+              <Icon name="ri-arrow-right-s-line" className="text-base text-foreground-500" />
+            </button>
+          ))}
+          {quoteHits.map((x) => (
+            <button key={x.id} type="button" onClick={() => go("quotes")}
+              className="flex w-full cursor-pointer items-center gap-3 border-b border-white/[0.06] py-2.5 text-left last:border-b-0">
+              <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-white/[0.06] text-foreground-700">
+                <Icon name="ri-mail-line" className="text-sm" />
+              </span>
+              <span className="min-w-0 flex-1">
+                <span className="block truncate text-[13px] font-medium text-foreground-950">{x.name}</span>
+                <span className="block truncate text-[11.5px] text-foreground-600">Quote {x.ref}{x.service ? ` · ${x.service}` : ""} · {x.status}</span>
+              </span>
+              <Icon name="ri-arrow-right-s-line" className="text-base text-foreground-500" />
+            </button>
+          ))}
+        </div>
+      )}
     </div>
   );
 }
