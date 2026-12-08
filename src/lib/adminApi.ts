@@ -442,13 +442,14 @@ export interface AdminMember {
   phone?: string | null;
   notify_bookings?: boolean;
   notify_quotes?: boolean;
+  notify_team?: boolean;
 }
 
 export async function fetchAdmins(session: AdminSession): Promise<AdminMember[]> {
   try {
     return (await rest(
       session,
-      "admins?select=email,name,created_at,role,color,phone,notify_bookings,notify_quotes&order=created_at",
+      "admins?select=email,name,created_at,role,color,phone,notify_bookings,notify_quotes,notify_team&order=created_at",
     )) as AdminMember[];
   } catch {
     // older database without profiles yet
@@ -456,7 +457,7 @@ export async function fetchAdmins(session: AdminSession): Promise<AdminMember[]>
   }
 }
 
-export type ProfilePatch = Partial<Pick<AdminMember, "name" | "color" | "phone" | "notify_bookings" | "notify_quotes">>;
+export type ProfilePatch = Partial<Pick<AdminMember, "name" | "color" | "phone" | "notify_bookings" | "notify_quotes" | "notify_team">>;
 
 /** Saves the signed-in admin's own name, colour, phone or email settings. */
 export async function updateMyProfile(session: AdminSession, patch: ProfilePatch): Promise<AdminMember> {
@@ -495,4 +496,21 @@ export async function inviteAdmin(session: AdminSession, input: { email: string;
   if (res.status === 404) throw new Error("Invites aren't switched on yet (the admin-invite function isn't deployed).");
   if (!res.ok || !data.ok) throw new Error(data.error || "Couldn't send the invite. Try again.");
   return { emailed: data.emailed !== false };
+}
+
+/**
+ * Emails the rest of the team about a hold or booking an admin just added or removed.
+ * Best effort: a failed email never blocks the save.
+ */
+export async function notifyTeam(session: AdminSession, input: { event: "added"; id: string } | { event: "removed"; booking: AdminBooking }) {
+  try {
+    const s = await freshSession(session);
+    await fetch(`${SUPABASE_URL}/functions/v1/team-notify`, {
+      method: "POST",
+      headers: { apikey: SUPABASE_ANON_KEY, Authorization: `Bearer ${s.accessToken}`, "Content-Type": "application/json" },
+      body: JSON.stringify(input),
+    });
+  } catch {
+    /* the booking is saved; the email is a courtesy */
+  }
 }

@@ -87,10 +87,12 @@ export default function TeamPanel({ admins, me, onChangePassword, onSaveProfile,
             <div className="divide-y divide-white/[0.06]">
               <Toggle on={Boolean(self?.notify_bookings)} disabled={!ready} onChange={(v) => onSaveProfile({ notify_bookings: v })}
                 label="New bookings" note={`A copy of each website booking to ${me.email}`} />
+              <Toggle on={self?.notify_team !== false} disabled={!ready} onChange={(v) => onSaveProfile({ notify_team: v })}
+                label="Holds and bookings by the team" note="When another admin holds the studio, adds a booking or frees a time" />
               <Toggle on={Boolean(self?.notify_quotes)} disabled={!ready} onChange={(v) => onSaveProfile({ notify_quotes: v })}
                 label="Quote requests" note="When someone asks about a project" />
             </div>
-            <p className="mt-2 text-[11.5px] leading-relaxed text-foreground-500">The studio inbox always gets every booking and request. These are extra copies just for you.</p>
+            <p className="mt-2 text-[11.5px] leading-relaxed text-foreground-500">The studio inbox always gets every website booking and request. These are extra emails just for you.</p>
           </Card>
           <Card title="Sign-in security">
             <div className="flex items-start gap-3">
