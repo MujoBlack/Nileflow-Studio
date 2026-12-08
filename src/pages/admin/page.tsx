@@ -11,6 +11,7 @@ import {
   fetchBookings,
   fetchActivity,
   fetchQuotes,
+  notifyTeam,
   inviteAdmin,
   isAdmin,
   loadSession,
@@ -206,14 +207,17 @@ export default function Admin() {
   };
   const remove = async (id: string) => {
     try {
+      const gone = all.find((b) => b.id === id);
       await deleteBooking(session, id);
       setBookings((prev) => (prev ?? []).filter((b) => b.id !== id));
+      if (gone && hasEnded(gone) === false) notifyTeam(session, { event: "removed", booking: gone });
     } catch {
       setError("Couldn't remove that. Only the admin who made a hold can remove it.");
     }
   };
   const create = async (input: NewBooking) => {
     const row = await createAdminBooking(session, input);
+    notifyTeam(session, { event: "added", id: row.id });
     setBookings((prev) => [row, ...(prev ?? [])].sort((a, b) => (b.day + String(b.start_hour).padStart(2, "0")).localeCompare(a.day + String(a.start_hour).padStart(2, "0"))));
     return row;
   };
