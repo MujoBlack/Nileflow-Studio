@@ -94,18 +94,6 @@ export default function TeamPanel({ admins, me, onChangePassword, onSaveProfile,
             </div>
             <p className="mt-2 text-[11.5px] leading-relaxed text-foreground-500">The studio inbox always gets every website booking and request. These are extra emails just for you.</p>
           </Card>
-          <Card title="Sign-in security">
-            <div className="flex items-start gap-3">
-              <Icon name="ri-shield-check-line" className="mt-0.5 text-lg text-primary-500" />
-              <div className="text-[13px] leading-relaxed text-foreground-800">
-                {owner ? (
-                  <>You're an <b className="text-foreground-950">owner</b>, so a new phone or laptop needs a 6-digit code from your email after the password. A device you ticked "keep signed in" on stays in for 30 days, until you sign out there.</>
-                ) : (
-                  <>Owners confirm new devices with a code from their email. You sign in with your password. Forgot it? Use "Forgot password?" on the sign-in page.</>
-                )}
-              </div>
-            </div>
-          </Card>
         </div>
 
         <div className="space-y-5">
@@ -316,7 +304,7 @@ function InviteForm({ onInvite }: { onInvite: (input: { email: string; name: str
         </label>
       </div>
       <div role="radiogroup" aria-label="Role" className="grid grid-cols-2 gap-2">
-        {([["admin", "Admin", "Bookings, holds, quotes"], ["owner", "Owner", "Also invites people, needs email code"]] as const).map(([id, label, note]) => (
+        {([["admin", "Admin", "Bookings, holds, quotes"], ["owner", "Owner", "Also invites people"]] as const).map(([id, label, note]) => (
           <button key={id} type="button" role="radio" aria-checked={role === id} onClick={() => setRole(id)}
             className={`cursor-pointer rounded-[10px] border px-3 py-2.5 text-left ${role === id ? "border-primary-500 bg-primary-500/[0.08]" : "border-white/[0.1]"}`}>
             <span className="block text-[13px] text-foreground-950">{label}</span>
