@@ -32,7 +32,7 @@ const EXTRAS: Record<string, { name: string; price: number }> = {
 };
 // 0 = Sunday … 6 = Saturday
 const OPEN_HOURS: Record<number, { open: number; close: number } | null> = {
-  0: null,
+  0: { open: 10, close: 22 },
   1: { open: 10, close: 22 },
   2: { open: 10, close: 22 },
   3: { open: 10, close: 22 },

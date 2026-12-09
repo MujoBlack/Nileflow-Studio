@@ -33,7 +33,7 @@ export const siteNav = [
 export const openingHours = [
   { day: "Monday – Friday", hours: "10:00 – 22:00" },
   { day: "Saturday", hours: "10:00 – 20:00" },
-  { day: "Sunday", hours: "Closed" },
+  { day: "Sunday", hours: "10:00 – 22:00" },
 ];
 
 /** Footer "Pages" column — the same anchors as the header. */
