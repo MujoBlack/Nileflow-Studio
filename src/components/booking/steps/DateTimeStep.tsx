@@ -97,7 +97,7 @@ export default function DateTimeStep({ draft, update, errors }: StepProps) {
         Pick your <em>slot.</em>
       </h3>
       <p className="mt-3 max-w-[560px] text-sm leading-relaxed text-foreground-700">
-        Mon–Fri 10:00–22:00, Sat 10:00–20:00. Closed on Sundays.
+        Sun–Fri 10:00–22:00, Sat 10:00–20:00.
       </p>
 
       <div className="mt-7 grid grid-cols-1 gap-6 lg:grid-cols-[minmax(0,1fr)_260px]">

@@ -129,7 +129,7 @@ export default function SlotPicker({ date, startHour, hours, onChange, error }: 
           })}
         </div>
         <p className="mt-2 text-[12px] text-foreground-600">
-          Mon–Fri 10:00–22:00, Sat 10:00–20:00. Grey days are booked.
+          Sun–Fri 10:00–22:00, Sat 10:00–20:00. Grey days are booked.
         </p>
       </div>
 
